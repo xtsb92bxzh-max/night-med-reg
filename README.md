@@ -76,3 +76,14 @@ a non-blocking Lighthouse pass on the built site.
 ## Suggested Repo Description
 
 Fictional NHS night-shift medical registrar dungeon-crawler/time-management game.
+
+## Bleep triage
+
+Choose **By risk** to see confirmed critical and high-risk bleeps first,
+followed by unknowns, then medium and lower risks. **Due soonest** sorts by
+the shortest remaining timer. Desktop shortcuts follow the selected order,
+skipping treats. The sort choice resets to risk on reload.
+
+Clarify shows its time cost before you call. The latest update stays on the
+bleep card, including after you resume a saved shift. Timers highlight when
+there are ten minutes or less left.

@@ -1422,13 +1422,15 @@ h3 {
   }
 
   .pager-panel.compact-panel {
+    display: flex;
+    flex-direction: column;
     height: 100%;
     overflow: hidden;
   }
 
   .pager-panel.compact-panel .pager-list {
     gap: 0.45rem;
-    max-height: calc(100vh - 178px);
+    min-height: 0;
     overflow: auto;
   }
 
@@ -1547,7 +1549,13 @@ h3 {
   }
 }
 
-@media (max-width: 1120px) {
+@media (min-width: 900px) and (max-width: 1120px) {
+  .compact-status {
+    grid-template-columns: 150px 145px minmax(320px, 1fr) minmax(220px, 0.7fr);
+  }
+}
+
+@media (max-width: 899px) {
   .layout {
     grid-template-columns: 1fr 1.2fr;
   }
@@ -1834,4 +1842,47 @@ h3 {
     overflow-y: auto;
     padding-top: 1rem;
   }
+}
+
+.bleep-order {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.5rem 0;
+}
+.bleep-order button {
+  flex: 1;
+  font-size: 0.82rem;
+  min-height: 34px;
+}
+.bleep-order button[aria-pressed="true"] {
+  background: #045a50;
+  color: white;
+  border-color: #045a50;
+}
+.bleep-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0.35rem 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.risk-label {
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+  background: #e8eef1;
+  color: #33414b;
+}
+.high .risk-label,
+.critical .risk-label,
+.due-soon {
+  color: #98261d;
+  background: #ffede9;
+}
+.pager .bleep-update {
+  padding: 0.4rem 0.5rem;
+  background: #e2f3ef;
+  color: #124d46;
+  font-size: 0.85rem;
 }

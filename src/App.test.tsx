@@ -135,3 +135,81 @@ describe("seed determinism in the UI layer", () => {
     );
   });
 });
+
+describe("Bleep triage", () => {
+  it("keeps hidden risk out of the card and shows the latest clarification after reload", async () => {
+    const user = userEvent.setup();
+    const state = initialGameState(4242);
+    const task = {
+      ...state.activeTasks[0],
+      intelLevel: 0 as const,
+      vague: true,
+      trueUrgency: "critical" as const,
+      dueAt: 45,
+      revealAtIntel1: "First update",
+      revealAtIntel2: "Second update",
+    };
+    saveGame({ ...state, activeTasks: [task], activePagerIds: [task.id] });
+    const view = render(<App />);
+    const card = screen.getByRole("article");
+    expect(card).toHaveClass("unknown");
+    expect(card).not.toHaveClass("critical");
+    expect(card).toHaveTextContent("Risk unknown");
+    expect(card).not.toHaveTextContent("First update");
+    await user.click(
+      within(card).getByRole("button", { name: "Clarify · 4m" }),
+    );
+    expect(card).toHaveTextContent("Risk: critical");
+    expect(card).toHaveTextContent("First update");
+    await user.click(
+      within(card).getByRole("button", { name: "Clarify · 4m" }),
+    );
+    view.unmount();
+    render(<App />);
+    expect(screen.getByText("Second update")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clarified" })).toBeDisabled();
+  });
+
+  it("sorts unknowns by deadline regardless of hidden risk and targets the displayed bleep with H", async () => {
+    const user = userEvent.setup();
+    const state = initialGameState(4242);
+    const base = { ...state.activeTasks[0], intelLevel: 0 as const };
+    saveGame({
+      ...state,
+      activePagerIds: [],
+      activeTasks: [
+        {
+          ...base,
+          id: "late",
+          message: "Later",
+          trueUrgency: "critical",
+          dueAt: 32,
+        },
+        {
+          ...base,
+          id: "soon",
+          message: "Sooner",
+          trueUrgency: "low",
+          dueAt: 10,
+        },
+        {
+          ...base,
+          id: "known",
+          message: "Confirmed",
+          intelLevel: 1,
+          trueUrgency: "high",
+          dueAt: 40,
+        },
+      ],
+    });
+    render(<App />);
+    const cards = () => screen.getAllByRole("article");
+    expect(cards()[0]).toHaveTextContent("Confirmed");
+    expect(cards()[1]).toHaveTextContent("Sooner");
+    await user.click(screen.getByRole("button", { name: "Due soonest" }));
+    expect(cards()[0]).toHaveTextContent("Sooner");
+    await user.keyboard("h");
+    expect(cards()[0]).toHaveClass("handover-marked");
+    expect(cards()[2]).not.toHaveClass("handover-marked");
+  });
+});

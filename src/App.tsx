@@ -6,6 +6,9 @@ import {
   brewCoffee,
   chooseEncounterOption,
   clarifyTask,
+  clarifyCost,
+  visibleRisk,
+  type BleepOrder,
   deferPager,
   delegationDuration,
   delegatePager,
@@ -188,7 +191,7 @@ function locationTaskSummary(state: GameState, locationId: LocationId) {
   return {
     total: tasks.length,
     urgent: tasks.some((task) =>
-      ["critical", "high"].includes(task.trueUrgency),
+      ["critical", "high"].includes(visibleRisk(task)),
     ),
     deteriorated: tasks.some((task) => task.status === "deteriorated"),
   };
@@ -464,7 +467,7 @@ function MapPanel({
 function taskClass(task: ActiveTask): string {
   return [
     "pager",
-    task.trueUrgency,
+    visibleRisk(task),
     task.source === "treat" ? "treat" : "",
     task.regSense ? "reg-sense-task" : "",
     task.status === "deteriorated" ? "deteriorated" : "",
@@ -536,18 +539,25 @@ function DelegationControls({
   );
 }
 
+type OrderProps = {
+  order: BleepOrder;
+  setOrder: (order: BleepOrder) => void;
+};
+
 function TaskPanel({
+  order,
+  setOrder,
   state,
   setState,
   limit,
   compact = false,
-}: {
+}: OrderProps & {
   state: GameState;
   setState: (state: GameState) => void;
   limit?: number;
   compact?: boolean;
 }) {
-  const tasks = liveTasks(state);
+  const tasks = liveTasks(state, order);
   const visibleTasks =
     typeof limit === "number" ? tasks.slice(0, limit) : tasks;
   const regSenseTasks = tasks.filter((task) => task.regSense);
@@ -559,16 +569,32 @@ function TaskPanel({
       className={
         compact ? "panel pager-panel compact-panel" : "panel pager-panel"
       }
-      aria-labelledby="pager-title"
+      aria-labelledby={compact ? "priority-title" : "pager-title"}
     >
       <div className="panel-heading">
-        <h2 id="pager-title">{compact ? "Priority Bleeps" : "Bleep Stack"}</h2>
+        <h2 id={compact ? "priority-title" : "pager-title"}>
+          {compact ? "Priority Bleeps" : "Bleep Stack"}
+        </h2>
         <span>
           {tasks.length} active
           {limit && tasks.length > visibleTasks.length
             ? ` · top ${visibleTasks.length}`
             : ""}
         </span>
+      </div>
+      <div className="bleep-order" role="group" aria-label="Sort bleeps">
+        <button
+          aria-pressed={order === "priority"}
+          onClick={() => setOrder("priority")}
+        >
+          By risk
+        </button>
+        <button
+          aria-pressed={order === "deadline"}
+          onClick={() => setOrder("deadline")}
+        >
+          Due soonest
+        </button>
       </div>
       <p className="kbd-hint muted">
         Keys (top bleep): A attend · C clarify · E escalate · H handover · D
@@ -625,29 +651,47 @@ function TaskPanel({
             >
               <div>
                 <strong>{task.message}</strong>
-                {!compact && (
+                <div className="bleep-summary">
+                  <span className="risk-label">
+                    {visibleRisk(task) === "unknown"
+                      ? "Risk unknown"
+                      : `Risk: ${visibleRisk(task)}`}
+                  </span>
+                  <span>
+                    {
+                      locations.find(
+                        (location) => location.id === task.locationId,
+                      )?.name
+                    }
+                  </span>
+                  <span
+                    className={
+                      task.dueAt - state.minute <= 10 ? "due-soon" : ""
+                    }
+                  >
+                    {task.status === "deteriorated"
+                      ? "Datix risk logged"
+                      : `${Math.max(0, task.dueAt - state.minute)}m to deterioration`}
+                  </span>
+                </div>
+                {(!compact || task.intelLevel === 0) && (
                   <p>
-                    {task.sender} · {task.source.replace("_", " ")} · claimed{" "}
-                    {task.claimedUrgency} ·{" "}
-                    {task.intelLevel === 0
-                      ? "true risk: unknown — clarify to find out"
-                      : `true risk: ${task.trueUrgency}`}
+                    {task.sender} · {task.claimedUrgency}
                   </p>
                 )}
                 <small>
-                  {task.status === "deteriorated"
-                    ? "overdue / Datix risk logged"
-                    : task.status}{" "}
-                  · intel {task.intelLevel}/2
+                  {task.status.replace("_", " ")} · intel {task.intelLevel}/2
                   {task.markedForHandover ? " · handover" : ""} · received{" "}
-                  {state.minute - task.createdAt}m ago ·{" "}
-                  {
-                    locations.find(
-                      (location) => location.id === task.locationId,
-                    )?.name
-                  }{" "}
-                  · {Math.max(0, task.dueAt - state.minute)}m to deterioration
+                  {state.minute - task.createdAt}m ago
+                  {!compact && ` · ${task.source.replace("_", " ")}`}
                 </small>
+                {task.clarifiedAt != null && (
+                  <p className="bleep-update">
+                    {task.intelLevel === 2
+                      ? task.revealAtIntel2
+                      : task.revealAtIntel1}
+                  </p>
+                )}
               </div>
               <div className="pager-actions">
                 <button
@@ -659,7 +703,9 @@ function TaskPanel({
                   onClick={() => setState(clarifyTask(state, task.id))}
                   disabled={task.intelLevel >= 2}
                 >
-                  Clarify
+                  {task.intelLevel === 2
+                    ? "Clarified"
+                    : `Clarify · ${clarifyCost(task)}m`}
                 </button>
                 <button onClick={() => setState(escalateTask(state, task.id))}>
                   Escalate
@@ -937,7 +983,9 @@ type DrawerId = "resources" | "team" | "log" | "bleeps" | "details";
 function BottomDrawers({
   state,
   setState,
-}: {
+  order,
+  setOrder,
+}: OrderProps & {
   state: GameState;
   setState: (state: GameState) => void;
 }) {
@@ -992,7 +1040,12 @@ function BottomDrawers({
           )}
           {openDrawer === "log" && <LogPanel state={state} />}
           {openDrawer === "bleeps" && (
-            <TaskPanel state={state} setState={setState} />
+            <TaskPanel
+              order={order}
+              setOrder={setOrder}
+              state={state}
+              setState={setState}
+            />
           )}
           {openDrawer === "details" && <AcuityPanel state={state} />}
         </div>
@@ -1305,14 +1358,16 @@ function MobileHelpTab() {
         <ul className="help-list">
           <li>New bleeps appear throughout the shift — check the Bleeps tab</li>
           <li>
-            Tap a task to see details, clarify, defer, delegate, or escalate
+            By risk puts unknown calls after high risk. Due soonest puts the
+            shortest timers first.
           </li>
           <li>
             Ignoring <strong>critical</strong> tasks causes patient
             deterioration
           </li>
           <li>
-            Use <em>Clarify</em> to reveal the true urgency of vague bleeps
+            Use <em>Clarify</em> to reveal the risk. The latest update stays on
+            the card.
           </li>
           <li>
             <em>Defer</em> low-priority bleeps to focus on emergencies
@@ -1467,6 +1522,7 @@ export default function App() {
     [state.activeEncounterId],
   );
   const isMobile = useIsMobile();
+  const [order, setOrder] = useState<BleepOrder>("priority");
   const [mobileTab, setMobileTab] = useState<MobileTab>("map");
 
   // Discard any saved run and begin a new shift.
@@ -1514,7 +1570,9 @@ export default function App() {
         }
         return;
       }
-      const top = liveTasks(state).find((task) => task.source !== "treat");
+      const top = liveTasks(state, order).find(
+        (task) => task.source !== "treat",
+      );
       if (!top) return;
       const action: Record<string, (next: GameState) => GameState> = {
         a: (s) => respondToPager(s, top.id),
@@ -1532,7 +1590,7 @@ export default function App() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [state]);
+  }, [state, order]);
 
   if (isMobile) {
     return (
@@ -1546,7 +1604,12 @@ export default function App() {
             <EncounterPanel state={state} setState={setState} />
           )}
           {mobileTab === "tasks" && (
-            <TaskPanel state={state} setState={setState} />
+            <TaskPanel
+              order={order}
+              setOrder={setOrder}
+              state={state}
+              setState={setState}
+            />
           )}
           {mobileTab === "info" && (
             <MobileInfoTab
@@ -1591,10 +1654,22 @@ export default function App() {
           <MapPanel state={state} setState={setState} />
         </section>
         <aside className="right-column">
-          <TaskPanel state={state} setState={setState} limit={3} compact />
+          <TaskPanel
+            order={order}
+            setOrder={setOrder}
+            state={state}
+            setState={setState}
+            limit={3}
+            compact
+          />
         </aside>
       </div>
-      <BottomDrawers state={state} setState={setState} />
+      <BottomDrawers
+        order={order}
+        setOrder={setOrder}
+        state={state}
+        setState={setState}
+      />
       {state.datixAlert && !state.ended && (
         <DatixWarningModal
           onDismiss={() => setState(dismissDatixAlert(state))}

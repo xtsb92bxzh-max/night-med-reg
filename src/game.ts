@@ -727,10 +727,30 @@ function fallbackPagerTasks(state: GameState): ActiveTask[] {
     .filter(Boolean) as ActiveTask[];
 }
 
-export function liveTasks(state: GameState): ActiveTask[] {
+export type BleepOrder = "priority" | "deadline";
+
+export function visibleRisk(task: ActiveTask) {
+  return task.intelLevel === 0 ? "unknown" : task.trueUrgency;
+}
+
+// Give unassessed calls a consistent place without leaking their hidden risk.
+const priority = {
+  critical: 0,
+  high: 1,
+  unknown: 2,
+  medium: 3,
+  low: 4,
+  nonsense: 5,
+};
+
+export function liveTasks(
+  state: GameState,
+  order: BleepOrder = "priority",
+): ActiveTask[] {
   return [...state.activeTasks, ...fallbackPagerTasks(state)].sort((a, b) => {
-    const urgency = { critical: 0, high: 1, medium: 2, low: 3, nonsense: 4 };
-    return urgency[a.trueUrgency] - urgency[b.trueUrgency] || a.dueAt - b.dueAt;
+    const byRisk = priority[visibleRisk(a)] - priority[visibleRisk(b)];
+    const byTime = a.dueAt - b.dueAt;
+    return order === "deadline" ? byTime || byRisk : byRisk || byTime;
   });
 }
 
@@ -1367,13 +1387,17 @@ function removeTask(state: GameState, task: ActiveTask): GameState {
   );
 }
 
+export function clarifyCost(task: ActiveTask) {
+  return task.vague || task.regSense ? 4 : 2;
+}
+
 export function clarifyTask(state: GameState, taskId: string): GameState {
   if (state.ended) return state;
   const task = findTask(state, taskId);
   if (!task) return state;
   if (task.intelLevel >= 2)
     return addLog(state, `Already clear enough: ${task.message}`, "neutral");
-  const cost = task.vague || task.regSense ? 4 : 2;
+  const cost = clarifyCost(task);
   const nextIntel = Math.min(
     2,
     task.intelLevel + 1,
