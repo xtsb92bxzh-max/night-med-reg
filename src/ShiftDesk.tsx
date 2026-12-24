@@ -28,7 +28,7 @@ export function ShiftDesk({
           {current} · {s.difficulty ?? "standard"}
         </b>
         <span className="next-call">
-          Next possible bleep ·{" "}
+          Next routine bleep ·{" "}
           {s.nextTaskSpawnAt >= 720
             ? "after shift"
             : s.activeEncounterId
@@ -124,7 +124,7 @@ export function ShiftDesk({
         ))}
         <h3>Expected back</h3>
         <p>
-          Next possible bleep ·{" "}
+          Next routine bleep ·{" "}
           {s.nextTaskSpawnAt >= 720
             ? "after shift"
             : formatClock(Math.max(s.minute, s.nextTaskSpawnAt))}
@@ -158,13 +158,23 @@ export function ShiftDesk({
           </p>
           <p>
             <b>Clarify</b> reveals risk and can buy time. Better intel shortens
-            delegation. At full intel, early escalation earns an extra 5 safety
-            and 5 points.
+            delegation.
           </p>
           <p>
-            <b>Escalate</b> calls for help and flags handover. With more than 8m
-            left, calling without intel costs reputation. With 8m or less, help
-            is late. You still own the job.
+            <b>Escalate</b> lets you choose whom to call. Advice gives you a
+            clue. A review gets you help at the bedside. If they arrive before
+            the deadline on a waiting bleep, you gain ten minutes. An accepted
+            takeover clears the job and ties up cover for 45 minutes.
+          </p>
+          <p>
+            <b>Emergency bleeps</b> interrupt the shift. Attend now and return
+            to your previous case afterwards. If you’re already with a patient,
+            you can send the emergency team when cover is free.
+          </p>
+          <p>
+            <b>Floor 6</b> has CCU, HDU and Renal HDU. Visit from MAU or the
+            corridor to tackle a case. Choose one best answer per stage. These
+            fictional cases are for play, not clinical guidance.
           </p>
           <p>
             <b>Delegate</b> frees you immediately. A good fit clears the call. A
@@ -175,8 +185,10 @@ export function ShiftDesk({
           </p>
           <p>
             <b>Handover</b> records the problem for free. It stays live.{" "}
-            <b>Defer</b> spends 3m and brings the deadline closer. <b>Ignore</b>{" "}
-            removes the call and applies its consequences straight away.
+            <b>Defer</b> takes 1m. Promise a review in 15, 30 or 60 minutes.
+            Deterioration can bring the call back earlier. Miss your promise by
+            five minutes and you lose reputation. <b>Ignore</b> removes the call
+            and applies its consequences straight away.
           </p>
         </details>
         <details>

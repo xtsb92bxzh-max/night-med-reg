@@ -1,13 +1,22 @@
+import { Phone, Reply, type PhoneMenu } from "./Phone";
 import { ReferralPanel } from "./ReferralPanel";
 import { referToSurgeons, playReferral } from "./referral";
 import { ShiftDesk } from "./ShiftDesk";
 import { changes, collect, earnedBadges } from "./feedback";
 import { sites, colleagues, type Site, type Difficulty } from "./nights";
-import { useCallback, useEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
 import { locations, SHIFT_LENGTH } from "./content";
 import {
   attendCost,
-  escalationPreview,
+  pendingEmergency,
+  recallTask,
+  helpOnWay,
   acceptTreat,
   activeEncounterView,
   brewCoffee,
@@ -16,14 +25,11 @@ import {
   clarifyCost,
   visibleRisk,
   type BleepOrder,
-  deferPager,
   adjustedDelegationDuration,
   delegatePager,
   dismissDatixAlert,
   dismissTreat,
   endingRank,
-  escalateEncounter,
-  escalateTask,
   findSnack,
   formatClock,
   handoverDebrief,
@@ -32,7 +38,6 @@ import {
   startNight,
   resourceEffects,
   encounterMarked,
-  encounterEscalated,
   rankPoints,
   currentEncounter,
   isTeamMemberAvailable,
@@ -117,6 +122,15 @@ type CutawayRoom = {
 };
 
 const cutawayRooms: Record<LocationId, CutawayRoom> = {
+  ccu: { floor: 6, col: 1, span: 4, label: "CCU", group: "critical" },
+  hdu: { floor: 6, col: 5, span: 4, label: "HDU", group: "critical" },
+  renal_hdu: {
+    floor: 6,
+    col: 9,
+    span: 4,
+    label: "Renal HDU",
+    group: "critical",
+  },
   mess: { floor: 5, col: 2, span: 3, label: "Doctors' Mess", group: "support" },
   estates: { floor: 5, col: 7, span: 4, label: "Estates", group: "support" },
   respiratory: { floor: 4, col: 1, span: 3, label: "Resp", group: "ward" },
@@ -332,7 +346,7 @@ function HospitalSchematicMap({
   onTravel: (locationId: LocationId) => void;
 }) {
   const isAnimating = Boolean(animatingTo);
-  const floors = [5, 4, 3, 2, 1];
+  const floors = [6, 5, 4, 3, 2, 1];
   return (
     <div className="cutaway-wrap" aria-label="Hospital cutaway map">
       <div className="building-label" aria-hidden="true">
@@ -583,20 +597,7 @@ function DelegationControls({
   );
 }
 
-function EscalationHint({
-  state,
-  task,
-}: {
-  state: GameState;
-  task: ActiveTask;
-}) {
-  const { target, effects } = escalationPreview(state, task);
-  return (
-    <>
-      Escalate {effects.time}m{task.intelLevel === 0 ? "" : " · " + target}
-    </>
-  );
-}
+const OpenPhone = createContext<(menu: PhoneMenu) => void>(() => {});
 
 type OrderProps = {
   order: BleepOrder;
@@ -616,6 +617,10 @@ function TaskPanel({
   limit?: number;
   compact?: boolean;
 }) {
+  const open = useContext(OpenPhone);
+  const promised = state.activeTasks
+    .filter((t) => t.reviewAt != null)
+    .sort((a, b) => a.reviewAt! - b.reviewAt!);
   const tasks = liveTasks(state, order);
   const visibleTasks =
     typeof limit === "number" ? tasks.slice(0, limit) : tasks;
@@ -657,7 +662,7 @@ function TaskPanel({
       </div>
       <p className="kbd-hint muted">
         Keys (top bleep): A attend · C clarify · E escalate · H handover · D
-        defer · X ignore. In an encounter, press 1–3 to choose.
+        defer · X ignore. In an encounter, press 1–5 to choose.
       </p>
       {regSenseTasks.length > 0 && !compact && (
         <div className="reg-sense-strip">
@@ -669,8 +674,21 @@ function TaskPanel({
           </span>
         </div>
       )}
+      {promised.length > 0 && (
+        <div className="promised">
+          <b>Promised reviews</b>
+          {promised.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setState(recallTask(state, t.id))}
+            >
+              <b>{formatClock(t.reviewAt!)} · Bring back</b> {t.message}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="pager-list">
-        {tasks.length === 0 && <p className="muted">No outstanding bleeps.</p>}
+        {tasks.length === 0 && <p className="muted">No bleeps waiting.</p>}
         {visibleTasks.map((task) =>
           task.source === "treat" ? (
             <article
@@ -751,14 +769,18 @@ function TaskPanel({
                   {state.activeEncounterId
                     ? "Finish the current case to attend"
                     : `Attend · ${attendCost(state, task)}m${task.locationId === state.locationId ? " here" : " travel"} + review`}{" "}
-                  ·{" "}
-                  {task.escalated ? (
-                    "Help called"
-                  ) : (
-                    <EscalationHint task={task} state={state} />
-                  )}{" "}
-                  · Defer 3m
+                  · Escalate 2–4m · Defer 1m
                 </div>
+                {task.promisedAt != null && (
+                  <p className="phone-reply">
+                    {task.overdue
+                      ? "“You said " +
+                        formatClock(task.promisedAt) +
+                        ". We’re still waiting.”"
+                      : "Review promised for " + formatClock(task.promisedAt)}
+                  </p>
+                )}
+                <Reply support={task.support} ward={task.locationId} />
                 {task.clarifiedAt != null && (
                   <p className="bleep-update">
                     {task.intelLevel === 2
@@ -788,10 +810,10 @@ function TaskPanel({
                     : `Clarify · ${clarifyCost(task)}m`}
                 </button>
                 <button
-                  disabled={task.escalated}
-                  onClick={() => setState(escalateTask(state, task.id))}
+                  disabled={helpOnWay(task.support)}
+                  onClick={() => open({ kind: "escalate", id: task.id })}
                 >
-                  {task.escalated ? "Escalated" : "Escalate"}
+                  {helpOnWay(task.support) ? "Review agreed" : "Escalate"}
                 </button>
                 <button
                   onClick={() => setState(markTaskForHandover(state, task.id))}
@@ -800,7 +822,10 @@ function TaskPanel({
                 >
                   Handover
                 </button>
-                <button onClick={() => setState(deferPager(state, task.id))}>
+                <button
+                  disabled={!!task.penaltyApplied || task.promisedAt != null}
+                  onClick={() => open({ kind: "defer", id: task.id })}
+                >
                   Defer
                 </button>
                 <button
@@ -836,6 +861,7 @@ function EncounterPanel({
   state: GameState;
   setState: (state: GameState) => void;
 }) {
+  const open = useContext(OpenPhone);
   const encounter = currentEncounter(state);
   if (!encounter) {
     return (
@@ -866,18 +892,23 @@ function EncounterPanel({
       <div className="panel-heading">
         <h2 id="encounter-title">{encounter.title}</h2>
         <div className="encounter-actions">
-          {encounter.id !== "consultant_grilling" && !state.referral && (
-            <button
-              className="refer-button"
-              onClick={() => setState(referToSurgeons(state))}
-            >
-              Refer to surgeons
-            </button>
-          )}
+          {encounter.id !== "consultant_grilling" &&
+            !state.referral &&
+            !state.attendedTask?.emergency && (
+              <button
+                className="refer-button"
+                onClick={() => setState(referToSurgeons(state))}
+              >
+                Refer to surgeons
+              </button>
+            )}
           <button
             className="ghost"
-            disabled={encounterEscalated(state, encounter)}
-            onClick={() => setState(escalateEncounter(state))}
+            disabled={
+              helpOnWay(state.caseSupport) ||
+              encounter.id === "consultant_grilling"
+            }
+            onClick={() => open({ kind: "escalate" })}
           >
             Escalate
           </button>
@@ -891,6 +922,13 @@ function EncounterPanel({
           </button>
         </div>
       </div>
+      {state.attendedTask?.emergency && (
+        <p className="case-sender">
+          Emergency review{" "}
+          {state.interrupted?.length ? "· Previous case paused" : ""}
+        </p>
+      )}
+      <Reply support={state.caseSupport} ward={state.locationId} />
       {state.referral?.outcome && (
         <p className="ref-status">
           Transfer declined ·{" "}
@@ -921,7 +959,7 @@ function EncounterPanel({
         </div>
       )}
       <p className="decision-time">
-        What do you do?{" "}
+        <strong>{display.prompt ?? "What do you do?"}</strong>
         {max > 0 && state.minute < SHIFT_LENGTH && (
           <span>Allow {min === max ? max : min + "–" + max} min</span>
         )}
@@ -1501,7 +1539,17 @@ function MobileHelpTab() {
             the card.
           </li>
           <li>
-            <em>Defer</em> low-priority bleeps to focus on emergencies
+            <em>Defer</em> promises a review in 15, 30 or 60 minutes. The
+            original clinical deadline keeps running.
+          </li>
+          <li>
+            <em>Escalate</em> opens a phone call. Ask for advice, a review or a
+            takeover. Only an accepted takeover clears the job.
+          </li>
+          <li>
+            Emergency calls need an immediate response. Attend and return to
+            your previous case, or send the emergency team if you’re already
+            busy and cover is available.
           </li>
           <li>
             Mark important tasks <em>For Handover</em> before the shift ends
@@ -1512,8 +1560,8 @@ function MobileHelpTab() {
         <p className="help-body">
           At certain locations you will face a clinical scenario. Read the
           vignette, observations, examination, and investigations — then pick
-          the best action. Good decisions reward Safety and Score; unsafe
-          choices trigger Datix.
+          the best answer. Each question explains the reasoning after you
+          commit. Visit CCU, HDU or Renal HDU on floor 6 for specialist cases.
         </p>
 
         <h3 className="help-section-title">Your Team</h3>
@@ -1652,7 +1700,22 @@ export default function App() {
   };
   const restart = () =>
     start(state.site ?? "bridge", state.difficulty ?? "standard");
-  const desk = <ShiftDesk state={state} start={start} />;
+  const [menu, open] = useState<PhoneMenu>();
+  const emergency = pendingEmergency(state);
+  const desk = (
+    <>
+      <ShiftDesk state={state} start={start} />
+      {(menu || emergency) && (
+        <Phone
+          key={emergency?.id ?? "outgoing"}
+          menu={menu}
+          state={state}
+          close={() => open(undefined)}
+          commit={setState}
+        />
+      )}
+    </>
+  );
 
   // Persist the run whenever it changes; finished runs clear the save.
   useEffect(() => {
@@ -1710,12 +1773,19 @@ export default function App() {
         (task) => task.source !== "treat",
       );
       if (!top) return;
+      const key = event.key.toLowerCase();
+      if (key === "e" || key === "d") {
+        event.preventDefault();
+        if (key === "d" && !top.penaltyApplied && top.promisedAt == null)
+          open({ kind: "defer", id: top.id });
+        if (key === "e" && !helpOnWay(top.support))
+          open({ kind: "escalate", id: top.id });
+        return;
+      }
       const action: Record<string, (next: GameState) => GameState> = {
         a: (s) => respondToPager(s, top.id),
         c: (s) => clarifyTask(s, top.id),
-        e: (s) => escalateTask(s, top.id),
         h: (s) => markTaskForHandover(s, top.id),
-        d: (s) => deferPager(s, top.id),
         x: (s) => ignorePager(s, top.id),
       };
       const run = action[event.key.toLowerCase()];
@@ -1730,46 +1800,99 @@ export default function App() {
 
   if (isMobile) {
     return (
-      <main className="app mobile-app">
-        <MobileHeader state={state} onRestart={restart} />
-        {desk}
+      <OpenPhone.Provider value={open}>
+        <main className="app mobile-app">
+          <MobileHeader state={state} onRestart={restart} />
+          {desk}
+          <div
+            key={
+              mobileTab +
+              (state.activeEncounterId ?? "") +
+              (state.activeEncounterStepId ?? "") +
+              (state.referral?.outcome ?? "")
+            }
+            className="mobile-content"
+          >
+            {mobileTab === "map" && (
+              <MapPanel state={state} setState={setState} />
+            )}
+            {mobileTab === "encounter" && (
+              <EncounterPanel state={state} setState={setState} />
+            )}
+            {mobileTab === "tasks" && (
+              <TaskPanel
+                order={order}
+                setOrder={setOrder}
+                state={state}
+                setState={setState}
+              />
+            )}
+            {mobileTab === "info" && (
+              <MobileInfoTab
+                state={state}
+                setState={setState}
+                onRestart={restart}
+              />
+            )}
+            {mobileTab === "help" && <MobileHelpTab />}
+          </div>
+          <MobileTabBar
+            active={mobileTab}
+            onChange={setMobileTab}
+            state={state}
+          />
+          {state.datixAlert && !emergency && !state.ended && (
+            <DatixWarningModal
+              state={state}
+              onDismiss={() => setState(dismissDatixAlert(state))}
+            />
+          )}
+          {state.ended && <EndScreen state={state} onRestart={restart} />}
+        </main>
+      </OpenPhone.Provider>
+    );
+  }
+
+  return (
+    <OpenPhone.Provider value={open}>
+      <main className="app">
+        <StatsPanel state={state} onRestart={restart} />
         <div
-          key={
-            mobileTab +
-            (state.activeEncounterStepId ?? "") +
-            (state.referral?.outcome ?? "")
+          className={
+            state.activeEncounterId ? "layout encounter-mode" : "layout"
           }
-          className="mobile-content"
         >
-          {mobileTab === "map" && (
+          <section className="centre-column">
+            {desk}
+            {hasEncounter && (
+              <EncounterPanel
+                key={
+                  state.activeEncounterId + "-" + state.activeEncounterStepId
+                }
+                state={state}
+                setState={setState}
+              />
+            )}
             <MapPanel state={state} setState={setState} />
-          )}
-          {mobileTab === "encounter" && (
-            <EncounterPanel state={state} setState={setState} />
-          )}
-          {mobileTab === "tasks" && (
+          </section>
+          <aside className="right-column">
             <TaskPanel
               order={order}
               setOrder={setOrder}
               state={state}
               setState={setState}
+              limit={3}
+              compact
             />
-          )}
-          {mobileTab === "info" && (
-            <MobileInfoTab
-              state={state}
-              setState={setState}
-              onRestart={restart}
-            />
-          )}
-          {mobileTab === "help" && <MobileHelpTab />}
+          </aside>
         </div>
-        <MobileTabBar
-          active={mobileTab}
-          onChange={setMobileTab}
+        <BottomDrawers
+          order={order}
+          setOrder={setOrder}
           state={state}
+          setState={setState}
         />
-        {state.datixAlert && !state.ended && (
+        {state.datixAlert && !emergency && !state.ended && (
           <DatixWarningModal
             state={state}
             onDismiss={() => setState(dismissDatixAlert(state))}
@@ -1777,44 +1900,6 @@ export default function App() {
         )}
         {state.ended && <EndScreen state={state} onRestart={restart} />}
       </main>
-    );
-  }
-
-  return (
-    <main className="app">
-      <StatsPanel state={state} onRestart={restart} />
-      <div
-        className={state.activeEncounterId ? "layout encounter-mode" : "layout"}
-      >
-        <section className="centre-column">
-          {desk}
-          {hasEncounter && <EncounterPanel state={state} setState={setState} />}
-          <MapPanel state={state} setState={setState} />
-        </section>
-        <aside className="right-column">
-          <TaskPanel
-            order={order}
-            setOrder={setOrder}
-            state={state}
-            setState={setState}
-            limit={3}
-            compact
-          />
-        </aside>
-      </div>
-      <BottomDrawers
-        order={order}
-        setOrder={setOrder}
-        state={state}
-        setState={setState}
-      />
-      {state.datixAlert && !state.ended && (
-        <DatixWarningModal
-          state={state}
-          onDismiss={() => setState(dismissDatixAlert(state))}
-        />
-      )}
-      {state.ended && <EndScreen state={state} onRestart={restart} />}
-    </main>
+    </OpenPhone.Provider>
   );
 }

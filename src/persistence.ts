@@ -1,3 +1,4 @@
+import { startNight } from "./game";
 import type { GameState } from "./types";
 
 const STORAGE_KEY = "night-med-reg:save";
@@ -58,6 +59,24 @@ export function loadGame(): GameState | null {
     const state = envelope.state as GameState;
     // A finished or structurally broken save is not resumable.
     if (state.ended || typeof state.minute !== "number") return null;
+    if (!state.wardAcuity?.ccu) {
+      const base = startNight(state.rngSeed);
+      return {
+        ...state,
+        wardAcuity: { ...base.wardAcuity, ...state.wardAcuity },
+        wardMomentum: { ...base.wardMomentum, ...state.wardMomentum },
+        locationLastVisited: {
+          ...base.locationLastVisited,
+          ...state.locationLastVisited,
+        },
+        emergencyOrder: base.emergencyOrder,
+        nextEmergencyAt: state.minute + 55,
+        activeTasks: state.activeTasks.map((t) =>
+          t.deferred ? { ...t, deferred: false, status: "new" } : t,
+        ),
+        deferredPagerIds: [],
+      };
+    }
     return state;
   } catch {
     return null;

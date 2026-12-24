@@ -41,6 +41,25 @@ export function changes(before: GameState, after: GameState) {
   if (after.nextTaskSpawnAt !== before.nextTaskSpawnAt)
     result.push("New bleep · +8 pressure");
   if (before.followUp && !after.followUp) result.push("Ward called back");
+  if ((after.interrupted?.length ?? 0) < (before.interrupted?.length ?? 0))
+    result.push("Previous case resumed");
+  for (const task of after.activeTasks) {
+    const previous = before.activeTasks.find((t) => t.id === task.id);
+    if (!previous) continue;
+    if (task.overdue && !previous.overdue)
+      result.push("Missed review · " + task.sender);
+    else if (
+      previous.reviewAt != null &&
+      task.reviewAt == null &&
+      after.minute >= previous.reviewAt
+    )
+      result.push("Review due · " + task.sender);
+    if (
+      previous.support?.status === "coming" &&
+      task.support?.status === "arrived"
+    )
+      result.push("Help arrived · " + task.sender);
+  }
 
   function delta(name: string, value: number) {
     if (value)

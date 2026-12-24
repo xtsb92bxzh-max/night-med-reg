@@ -244,3 +244,41 @@ it("keeps an attended bleep on the ward until the player chooses and hides outco
     "Surgical",
   );
 });
+
+it("opens the promise and phone menus from the keyboard without spending time until confirmed", async () => {
+  const user = userEvent.setup();
+  const s = initialGameState();
+  const task = s.activeTasks[1];
+  saveGame({ ...s, activeTasks: [task], activePagerIds: [task.id] });
+  render(<App />);
+  await user.keyboard("e");
+  const phone = screen.getByRole("dialog", { name: /who do you want/i });
+  await user.click(
+    within(phone).getByRole("button", { name: /medical consultant/i }),
+  );
+  await user.click(within(phone).getByRole("button", { name: /cancel/i }));
+  expect(screen.getAllByText("21:00").length).toBeGreaterThan(0);
+  await user.keyboard("d");
+  const promise = screen.getByRole("dialog", { name: /promise a review/i });
+  await user.click(within(promise).getByRole("button", { name: /in 30 min/i }));
+  expect(screen.queryByRole("article")).toBeNull();
+  await user.click(screen.getByRole("button", { name: /21:30 · Bring back/i }));
+  expect(screen.getByRole("article")).toHaveTextContent(/promised for 21:30/i);
+});
+
+it("blocks routine shortcuts until an emergency has a response", async () => {
+  const user = userEvent.setup();
+  const s = advanceTime(
+    { ...initialGameState(), emergencyOrder: ["ccu"], nextEmergencyAt: 1 },
+    1,
+  );
+  saveGame(s);
+  const view = render(<App />);
+  const alert = screen.getByRole("dialog", { name: /emergency bleep/i });
+  await user.keyboard("xd1a");
+  expect(alert).toBeInTheDocument();
+  await user.click(within(alert).getByRole("button", { name: /attend now/i }));
+  expect(view.container.querySelector(".where")).toHaveTextContent("CCU");
+  expect(view.container.querySelectorAll(".choice")).toHaveLength(5);
+  expect(screen.queryByRole("dialog", { name: /emergency bleep/i })).toBeNull();
+});

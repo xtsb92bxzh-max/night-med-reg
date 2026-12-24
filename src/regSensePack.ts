@@ -159,7 +159,7 @@ const rawRegSensePack: RegSensePackItem[] = [
     message:
       "Reg Sense: family keep saying 'they are not themselves' but the notes call it baseline confusion.",
     revealAtIntel1:
-      "Asked the family — this is a clear change from two days ago, not baseline: new drowsiness and word-finding difficulty.",
+      "His wife says they were speaking normally less than an hour ago. He now sounds fluent but makes no sense.",
     revealAtIntel2:
       "Full picture: an acute delirium on top of dementia, with a likely organic cause — infection, metabolic or a new stroke. Needs a delirium screen and examination now.",
     sender: "Your reg sense",
@@ -307,7 +307,7 @@ const rawRegSensePack: RegSensePackItem[] = [
     message:
       "Reg Sense: recent chemo patient is labelled 'viral' but nobody has mentioned neutrophils yet.",
     revealAtIntel1:
-      "Chased the bloods — neutrophils 0.3 with a temp of 38.5. This isn't a virus.",
+      "Profound neutropenia with ongoing fever despite antibiotics. New pain on inspiration.",
     revealAtIntel2:
       "Full picture: neutropenic sepsis. Time-critical — blood cultures and broad-spectrum antibiotics within the hour, before anything else.",
     sender: "Your reg sense",
@@ -381,7 +381,7 @@ const rawRegSensePack: RegSensePackItem[] = [
     message:
       "Reg Sense: ECG is described as 'probably fine' but nobody sounds completely convinced.",
     revealAtIntel1:
-      "Looked at the ECG myself — there's subtle ST depression in the inferior leads that had been dismissed. Not 'probably fine'.",
+      "The pain has settled. There are new T-wave changes across the anterior leads.",
     revealAtIntel2:
       "Full picture: ischaemic ECG changes in a patient with the right story. Repeat the ECG, send a troponin and treat as ACS until proven otherwise.",
     sender: "Your reg sense",
@@ -492,7 +492,7 @@ const rawRegSensePack: RegSensePackItem[] = [
     message:
       "Reg Sense: Parkinson's meds are marked 'not given' and the patient is now oddly quiet.",
     revealAtIntel1:
-      "Looked into it — three doses missed because they weren't available, and he's now rigid and barely moving.",
+      "The last levodopa dose was a day and a half ago. He’s very stiff and sweating through his sheets.",
     revealAtIntel2:
       "Full picture: missed Parkinson's medication causing acute akinesia, with aspiration risk and a neuroleptic-malignant-like picture. Get the doses given now via the right route — never just omit them.",
     sender: "Your reg sense",
@@ -566,7 +566,7 @@ const rawRegSensePack: RegSensePackItem[] = [
     message:
       "Reg Sense: oxygen requirement is creeping up while everyone talks about 'just giving another neb'.",
     revealAtIntel1:
-      "Reviewed — the FiO2 has crept up steadily and she's now tiring, with the respiratory rate falling from exhaustion. Nebs alone aren't holding her.",
+      "Peak flow has dropped again. She’s still breathing fast but there’s very little air entry.",
     revealAtIntel2:
       "Full picture: life-threatening asthma tiring towards respiratory arrest. Needs a gas, senior and critical-care input now — not another neb.",
     sender: "Your reg sense",
@@ -677,7 +677,7 @@ const rawRegSensePack: RegSensePackItem[] = [
     message:
       "Reg Sense: blood pressure has 'improved' but only after the cuff moved arms and the patient stopped talking.",
     revealAtIntel1:
-      "Re-checked properly — the 'improved' BP was an artefact; a manual reading is 78 systolic and he's peripherally shut down.",
+      "The systolic was 84 in the right arm. It went up to 154 when we moved the cuff to the left.",
     revealAtIntel2:
       "Full picture: genuine shock masked by a spurious reading. Treat the patient — fluids, large-bore access, find the source and escalate urgently.",
     sender: "Your reg sense",
@@ -714,7 +714,7 @@ const rawRegSensePack: RegSensePackItem[] = [
     message:
       "Reg Sense: glucose is high, ketones are tucked in the triage notes, and nobody has said DKA aloud.",
     revealAtIntel1:
-      "Pulled it together — glucose 26, ketones 5.1, and a gas showing a metabolic acidosis. It's DKA, just never named.",
+      "Admission glucose 18 and ketones 5.2. Treatment has started. The repeat bicarbonate is still low.",
     revealAtIntel2:
       "Full picture: established DKA hiding in plain sight. Start the DKA protocol with fixed-rate insulin and fluids now, and monitor potassium closely.",
     sender: "Your reg sense",

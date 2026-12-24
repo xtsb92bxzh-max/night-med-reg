@@ -1,3 +1,5 @@
+import { wardQuestions } from "./wardQuestions";
+import { questionStep } from "./clinical";
 import type { ActiveTask, Encounter } from "./types";
 
 // A bleep, the scene on arrival, two actions and the corresponding replies.
@@ -291,46 +293,6 @@ const calls: Record<string, Call> = {
     "You collect the medicines. The bell stops ringing.",
     "The pharmacist goes to find a second bell.",
   ],
-  too_relaxed_handover_sats: [
-    "Could you check the oxygen chart?",
-    "Sats 93%. Oxygen has gone from 2 to 6 litres since supper.",
-    "Review the rising oxygen need with the ward team",
-    "Repeat the sats on the current oxygen",
-    "The nurse shows you exactly when the change started. You agree a review time.",
-    "The number stays at 93. The oxygen requirement rises again.",
-  ],
-  unowned_rising_potassium: [
-    "Has anyone seen the first potassium?",
-    "K 6.1 four hours ago. The repeat tube is still on the trolley.",
-    "Take over the urgent review and contact the lab",
-    "Chase the repeat on the results system",
-    "The team start a monitored review while the sample goes down.",
-    "The lab has no repeat sample.",
-  ],
-  await_repeat_lactate: [
-    "When did you want that repeat lactate?",
-    "The first was 4.5. The urine bag is empty and the pulse is climbing.",
-    "Call for senior support and reassess at the bedside",
-    "Collect the gas and return when it’s processed",
-    "The team spot the falling pressure during the review.",
-    "The pressure falls while you’re away.",
-  ],
-  nurse_not_happy_numbers_ok: [
-    "Could you come and look at him? I know the score’s only two.",
-    "His skin is mottled. The nurse says he was talking ten minutes ago.",
-    "Stay for an urgent review and call for help",
-    "Repeat the scoring chart in fifteen minutes",
-    "The nurse gets help while you examine him.",
-    "He stops responding before the next set.",
-  ],
-  family_not_themselves: [
-    "Daughter says this isn’t his normal speech.",
-    "The notes say ‘confused’. His daughter has a voicemail he left this afternoon.",
-    "Establish the onset and arrange urgent assessment",
-    "Request an older clinic letter for comparison",
-    "His daughter can give you the time he was last speaking normally.",
-    "The letter describes his mobility. It says nothing about his speech.",
-  ],
   readmission_too_fast: [
     "Back again. Discharged yesterday.",
     "The discharge letter says the pain settled. ‘It never did, doctor.’",
@@ -338,30 +300,6 @@ const calls: Record<string, Call> = {
     "Continue the discharge plan until the round",
     "You find a result that came back after discharge.",
     "The patient asks why nobody has examined him this time.",
-  ],
-  anticoagulation_ambiguous_fall: [
-    "Fall in the toilet. Can you check if she’s on apixaban?",
-    "She points to a bruise on her temple. The last dose box is unsigned.",
-    "Review the head injury and verify the last dose",
-    "Wait for the home to fax its drug chart",
-    "The night nurse confirms a head strike and the team start an urgent assessment.",
-    "The home’s fax machine is unplugged overnight.",
-  ],
-  steroid_abdominal_vague: [
-    "Abdo pain, long-term steroids. Could you see him?",
-    "He’s grey, pulse 122. His abdomen is only mildly tender.",
-    "Get a joint urgent review",
-    "Recheck the abdomen after analgesia",
-    "The repeat BP is low. A senior is already on the way.",
-    "The pain eases but his pressure drops.",
-  ],
-  chemo_viral_symptoms: [
-    "Had chemo last week. Temp’s up.",
-    "Temp 38.5. Neutrophils 0.3. The viral swab hasn’t gone yet.",
-    "Start the emergency oncology review",
-    "Wait for the rapid swab result",
-    "Oncology pick up immediately and the ward starts its emergency plan.",
-    "The swab is negative. The patient is now hypotensive.",
   ],
   delirium_baseline_no_collateral: [
     "Who told us he has dementia?",
@@ -371,22 +309,6 @@ const calls: Record<string, Call> = {
     "‘He does the crossword in pen.’ The confusion is new.",
     "His key worker rings later to ask why he’s suddenly confused.",
   ],
-  ecg_probably_fine: [
-    "Can I run this ECG past you?",
-    "The pain has eased. There’s ST depression on a trace taken during the pain.",
-    "Compare the traces and get an urgent review",
-    "File the latest trace and wait for the bloods",
-    "The change is new. Cardiology review both tracings.",
-    "The first trace goes missing when the trolley moves.",
-  ],
-  radiology_rejected_trajectory: [
-    "CT declined earlier. Pain’s worse now.",
-    "Pulse 125. He’s guarding. The request says ‘comfortable at rest’.",
-    "Call surgery and CT with the new findings",
-    "Resubmit the original request as urgent",
-    "The registrar comes down to examine him.",
-    "The reply quotes ‘comfortable at rest’.",
-  ],
   end_of_life_plan_unclear: [
     "Family asking what ‘for comfort’ means.",
     "The patient is awake. There’s no record of what she wants if things change.",
@@ -394,86 +316,6 @@ const calls: Record<string, Call> = {
     "Read the admission plan to the family",
     "She tells you what matters to her. The night nurse joins the discussion.",
     "The family ask the same question again.",
-  ],
-  parkinsons_meds_missed: [
-    "Can’t get his usual tablets. He’s gone very stiff.",
-    "Three doses signed ‘unavailable’. He’s struggling to swallow.",
-    "Arrange an urgent review with pharmacy",
-    "Wait for the family to bring his tablets",
-    "The pharmacist checks alternatives with the team.",
-    "The family arrive. He still can’t swallow.",
-  ],
-  frailty_quiet_deterioration: [
-    "Could you look at the last few sets of obs?",
-    "Pulse 82, 94, 108. BP falling. She says she feels cold.",
-    "Review the trend with the nurse now",
-    "Use the latest score to set the next check",
-    "You pick up the fall in pressure before the next round.",
-    "The next score triggers an emergency call.",
-  ],
-  oxygen_creeping_post_nebs: [
-    "She’s quieter after the nebs. Can you come back?",
-    "Her breathing has slowed. She’s using more oxygen and can’t finish a sentence.",
-    "Call for immediate airway support",
-    "Allow another treatment cycle before review",
-    "Help arrives while she’s still able to speak.",
-    "The nurse pulls the emergency bell.",
-  ],
-  repeat_troponin_waiting: [
-    "Chest pain’s back. Repeat trop isn’t due yet.",
-    "He’s rubbing his jaw. The first sample was above the reference range.",
-    "Reassess now and repeat the ECG",
-    "Bring the second blood test forward",
-    "The new trace changes the cardiology plan.",
-    "The lab phones to check the sampling interval. He’s still in pain.",
-  ],
-  hyponatraemia_no_owner: [
-    "Sodium 119. Who’s reviewing it?",
-    "It was 124 this afternoon. The patient can’t tell you where she is.",
-    "Arrange urgent monitored assessment",
-    "Add a repeat to the morning bloods",
-    "The team agree who will review the next result.",
-    "Her confusion worsens before the phlebotomy round.",
-  ],
-  soft_bp_normalised: [
-    "BP came up on the machine. Still looks awful.",
-    "The manual systolic is 78. His hands are cold.",
-    "Call the emergency team and reassess",
-    "Try the machine on the other arm",
-    "A second manual reading confirms the drop. Help is there.",
-    "The cuff cycles three times without a reading.",
-  ],
-  dka_possible_not_named: [
-    "High sugars. Has anyone looked at the gas?",
-    "Glucose 26, ketones 5.1. The gas shows a metabolic acidosis.",
-    "Bring the team together for an urgent metabolic review",
-    "Repeat the finger prick after the fluids",
-    "The nurse starts the emergency pathway with you.",
-    "The glucose falls slightly. The acidosis worsens.",
-  ],
-  icu_referral_not_yet: [
-    "Do you still want us to hold off calling ICU?",
-    "Support has gone up twice since the last review. Outreach are at the bedside.",
-    "Ring ICU with the trend",
-    "Reassess at the end of the current bag",
-    "ICU send someone down while outreach stay.",
-    "Outreach call you back before the bag finishes.",
-  ],
-  copd_co2_quiet: [
-    "He’s stopped fighting the mask. Hard to wake though.",
-    "CO₂ 9.5. The pH has fallen since the last gas.",
-    "Get immediate respiratory support",
-    "Allow a rest and review the next gas",
-    "The respiratory team take over the ventilatory review.",
-    "He’s less responsive at the next check.",
-  ],
-  missed_antibiotic_ownership: [
-    "Did ED give the antibiotics or were we meant to?",
-    "There’s a prescription and no administration time. ED have just checked their record.",
-    "Confirm administration with both nurses and act now",
-    "Check again when the transfer notes arrive",
-    "Both nurses confirm the gap. The ward team sort it immediately.",
-    "The notes arrive with the same blank box.",
   ],
   syncope_parked_as_mechanical_fall: [
     "She says she didn’t trip.",
@@ -498,78 +340,6 @@ const calls: Record<string, Call> = {
     "Check the admissions book at handover",
     "He’s unwell. You have time to get a second pair of hands.",
     "The day team find him on their first round.",
-  ],
-  mau_anaphylaxis_antibiotic: [
-    "New wheeze during IV antibiotics. Can you come now?",
-    "Her lips are swelling. The infusion is still running.",
-    "Call the emergency team and start the ward emergency response",
-    "Bleep the prescriber to confirm the allergy history",
-    "The emergency team arrive as her pressure falls.",
-    "The prescriber is in theatre. The nurse pulls the bell.",
-  ],
-  icu_unexpected_stepdown_decline: [
-    "Back from ICU two hours ago. BP dropping.",
-    "The discharge sheet says stable. Outreach are still on the unit.",
-    "Call outreach back for a joint assessment",
-    "Request a repeat set before ringing the unit",
-    "The ICU registrar recognises the change and comes back.",
-    "The next call comes from the emergency team.",
-  ],
-  elderly_slightly_more_confused: [
-    "New confusion in bay four. We’re short an obs machine.",
-    "She doesn’t recognise her son. He was here an hour ago.",
-    "Assess her now and borrow equipment",
-    "Ask for a fresh set at the next round",
-    "Her son helps establish when the change started.",
-    "The change isn’t recorded until the next shift.",
-  ],
-  surgical_abnormal_lft_unowned: [
-    "Bilirubin 78. Are medics following this up?",
-    "The surgical notes say medical review. The medical list has no entry.",
-    "Review the patient with the surgical SHO",
-    "Send a referral to the daytime liver team",
-    "You agree an overnight plan and who will check the bloods.",
-    "The liver team inbox is closed overnight.",
-  ],
-  resp_small_oxygen_increase: [
-    "Had to go up from two litres to four.",
-    "He says he’s fine. He’s leaning over the bedside table to breathe.",
-    "Review the change at the bedside",
-    "Repeat saturations after he’s settled",
-    "You see the work of breathing that wasn’t in the phone call.",
-    "The saturation holds. He’s too tired to sit up.",
-  ],
-  mau_low_sodium_drowsy: [
-    "Sodium 116. Sleepy since his night tablets.",
-    "He barely opens his eyes. The previous sodium was normal.",
-    "Arrange urgent senior assessment",
-    "Recheck when the sedative wears off",
-    "The team review him in a monitored bed.",
-    "He becomes harder to rouse.",
-  ],
-  cardiology_post_pci_sweaty: [
-    "Sweaty after PCI. Can you bring an ECG machine?",
-    "He has central pressure again. His discharge letter is already printed.",
-    "Call the interventional team and get a trace now",
-    "Send a troponin and await the ward machine",
-    "The cath lab team recognise him and come straight back.",
-    "The pain builds while the machine is on another floor.",
-  ],
-  ed_quiet_abdominal_pain: [
-    "Abdo pain, lactate five. BP holding.",
-    "He’s pale and clammy. The pain started suddenly and goes through to his back.",
-    "Request an immediate joint review in resus",
-    "Book imaging through the routine ED list",
-    "The surgeons come to resus while imaging is arranged.",
-    "His BP drops in the queue.",
-  ],
-  elderly_wandering_anticoagulated: [
-    "Found on the floor. Takes apixaban.",
-    "There’s dried blood in her hair. She doesn’t remember falling.",
-    "Assess for head injury now",
-    "Wait for the relative who witnessed the fall",
-    "The nurse finds a new change in her observations during review.",
-    "The relative had already gone home before the fall.",
   ],
   ward_warfarin_prescription: [
     "Warfarin due tonight. INR 2.4.",
@@ -683,30 +453,6 @@ const calls: Record<string, Call> = {
     "Jo only needed two names.",
     "The file is read-only.",
   ],
-  epr_downtime_results: [
-    "High potassium on the ED printout. Whose patient?",
-    "The name is cut off. The accession number is still legible.",
-    "Trace the sample with the lab and contact the ward",
-    "Wait for the electronic report",
-    "The lab locate the patient and get through to the nurse.",
-    "The system stays down for another hour.",
-  ],
-  missing_drug_chart: [
-    "Lost chart. Antibiotics and insulin due.",
-    "The patient moved beds twice today. The scan on file is from yesterday.",
-    "Check administration records with the nurses and pharmacy",
-    "Copy yesterday’s scan onto a new chart",
-    "You spot a change made on the afternoon round.",
-    "The replacement misses the afternoon changes.",
-  ],
-  radiology_ct_pushback: [
-    "CT want a consultant name. Patient’s getting drowsier.",
-    "The radiologist has the headache history but hasn’t heard about the drop in consciousness.",
-    "Give the update by phone and get senior help",
-    "Find the admitting consultant’s details first",
-    "The radiologist clears a slot while you arrange the escort.",
-    "The switchboard list is out of date. CT still have the old history.",
-  ],
   printer_failure_drug_round: [
     "Printer down. Need a replacement insulin chart.",
     "The screen says ‘printing’. A nurse points to a queue of 42 jobs.",
@@ -771,14 +517,6 @@ const calls: Record<string, Call> = {
     "The spare bed is back on the board.",
     "Two crews arrive for the same transfer.",
   ],
-  night_bridge_urgent: [
-    "Mrs Cole’s worse. Who’s coming?",
-    "The assessment nurse is still waiting for a name.",
-    "Review her with the nurse and arrange senior help",
-    "Bleep the transfer team again",
-    "You agree who stays with her.",
-    "The transfer bleep is unattended.",
-  ],
   night_quay_stable: [
     "Mr Bell’s daughter is on the phone.",
     "The family have had two different updates.",
@@ -787,14 +525,6 @@ const calls: Record<string, Call> = {
     "She gets one plan and a contact number.",
     "She rings switchboard instead.",
   ],
-  night_quay_urgent: [
-    "Mr Bell is drowsy again.",
-    "Neither team has signed the review sheet.",
-    "Get both teams to his bedside",
-    "Wait for the specialty allocation",
-    "The surgical registrar takes over the bedside review.",
-    "Mr Bell deteriorates while the teams discuss beds.",
-  ],
   night_hill_stable: [
     "Ms Shah is better. What do we do with the old monitor?",
     "It’s back on the equipment trolley, still in demo mode.",
@@ -802,14 +532,6 @@ const calls: Record<string, Call> = {
     "Leave a note for the day team",
     "Equipment library collect it.",
     "Someone takes it to bay four.",
-  ],
-  night_hill_urgent: [
-    "Ms Shah’s hard to wake. We’ve lost the spare monitor.",
-    "The nurse is checking her pulse manually.",
-    "Call for immediate help and bring working equipment",
-    "Ring equipment library for a replacement",
-    "The response team arrive with a monitor.",
-    "The equipment library goes to voicemail.",
   ],
   midnight_bridge: [
     "Bed board says the fire exit is available.",
@@ -838,6 +560,17 @@ const calls: Record<string, Call> = {
 };
 
 export function wardCall(task: ActiveTask): Encounter {
+  const clinical = wardQuestions[task.templateId];
+  if (clinical) {
+    const [title, ...q] = clinical;
+    return {
+      ...questionStep(q, "management"),
+      id: "call:" + task.templateId,
+      title,
+      locationId: task.locationId,
+      category: task.category,
+    };
+  }
   const entry = calls[task.templateId];
   if (!entry) throw new Error("Missing ward call " + task.templateId);
   const [title, vignette, label, other, feedback, reply] = entry;
@@ -876,5 +609,5 @@ export function wardCall(task: ActiveTask): Encounter {
 export function bleepText(id: string, original: string) {
   return id.startsWith("night_") || id.startsWith("midnight_")
     ? original
-    : (calls[id]?.[0] ?? original);
+    : (wardQuestions[id]?.[0] ?? calls[id]?.[0] ?? original);
 }

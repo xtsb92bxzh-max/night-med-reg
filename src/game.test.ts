@@ -216,6 +216,9 @@ describe("Night Med Reg core logic", () => {
       nextTaskSpawnAt: 999,
     };
     const route = [
+      "ccu",
+      "hdu",
+      "renal_hdu",
       "corridor",
       "ed_resus",
       "corridor",

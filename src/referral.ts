@@ -3,6 +3,7 @@ import {
   advanceTime,
   applyConsequence,
   currentEncounter,
+  pendingEmergency,
 } from "./game";
 import type { GameState } from "./types";
 
@@ -37,6 +38,8 @@ export function referToSurgeons(s: GameState): GameState {
   const c = currentEncounter(s);
   if (
     !c ||
+    pendingEmergency(s) ||
+    s.attendedTask?.emergency ||
     s.ended ||
     s.datixAlert ||
     s.referral ||
@@ -70,6 +73,7 @@ export function playReferral(s: GameState, move: number): GameState {
   const battle = s.referral;
   if (
     !battle ||
+    pendingEmergency(s) ||
     battle.outcome ||
     s.ended ||
     s.datixAlert ||

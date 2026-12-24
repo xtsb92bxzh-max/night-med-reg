@@ -105,7 +105,7 @@ const rawBleepPack: RawBleepPackItem[] = [
   },
   {
     id: "cardiology_wide_complex_tachy",
-    locationId: "cardiology",
+    locationId: "ccu",
     message:
       "Patient on CCU monitor in broad complex tachycardia, nurse wants review",
     revealAtIntel2:
@@ -190,7 +190,7 @@ const rawBleepPack: RawBleepPackItem[] = [
     locationId: "elderly",
     message: "New facial droop noticed on bay, last seen well maybe midnight",
     revealAtIntel1:
-      "Reviewed — left facial droop and slurred speech, obs otherwise stable. The nurse is now unsure exactly when last seen normal; it could be inside the thrombolysis window.",
+      "Right facial droop, weakness and difficulty finding words. The nurse is checking when the patient was last well.",
     revealAtIntel2:
       "Full picture: 78M, NIHSS 6, last definitely well 23:40, glucose normal, no anticoagulants. Possible thrombolysis candidate but could be a mimic — needs urgent CT and the stroke team now.",
     sender: "Ward nurse",
@@ -271,7 +271,7 @@ const rawBleepPack: RawBleepPackItem[] = [
   {
     id: "mau_dka_new_diagnosis",
     locationId: "mau",
-    message: "Ketones 6.2 on new diabetic admission, nurse asking for fluids",
+    message: "Ketones 6.2 in the new admission. She takes dapagliflozin.",
     revealAtIntel2:
       "Full picture: ketones 6.2, glucose 28, pH 7.21, bicarb 12 — established DKA. Needs fixed-rate insulin and the full DKA protocol, not just fluids.",
     sender: "MAU nurse",
@@ -350,8 +350,9 @@ const rawBleepPack: RawBleepPackItem[] = [
   },
   {
     id: "pharmacy_potassium_critical",
-    locationId: "pharmacy",
-    message: "Lab phoned K 6.9, sample not haemolysed, patient on renal ward",
+    locationId: "renal_hdu",
+    message:
+      "Renal HDU · Potassium 6.9 on a clean sample. The lab is repeating it.",
     revealAtIntel2:
       "Full picture: K 6.9, non-haemolysed, on a renal patient with ECG changes. A true hyperkalaemic emergency — calcium gluconate and insulin-dextrose now.",
     sender: "On-call pharmacist",
@@ -394,7 +395,7 @@ const rawBleepPack: RawBleepPackItem[] = [
     message:
       "Radiology asking who is taking responsibility for large saddle PE report",
     revealAtIntel1:
-      "Called radiology — the CTPA shows a large saddle PE. The patient is a postnatal woman on the ward, currently tachycardic and breathless, and nobody has actioned it.",
+      "The CT report confirms a saddle embolus. She had a caesarean five days ago and her blood pressure is falling.",
     revealAtIntel2:
       "Full picture: 32F, five days postpartum, HR 120, BP 88 systolic, hypoxic. Saddle PE with RV strain — high-risk PE with shock. Needs immediate senior input on thrombolysis.",
     sender: "Radiology registrar",
@@ -436,7 +437,7 @@ const rawBleepPack: RawBleepPackItem[] = [
     locationId: "mau",
     message: "Chest pain settled, repeat trop has gone up a bit",
     revealAtIntel1:
-      "Looked at it — troponin has risen from 18 to 320 and the ECG now shows new T-wave inversion in the lateral leads. Not as benign as it sounded.",
+      "The pain is back. Repeat troponin has risen from 18 to 320. New anterior ST depression.",
     revealAtIntel2:
       "Full picture: 64M with a dynamic troponin and evolving ECG changes — this is an NSTEMI. Needs antiplatelets, anticoagulation and a cardiology referral, not routine advice.",
     sender: "MAU FY1",
@@ -478,7 +479,7 @@ const rawBleepPack: RawBleepPackItem[] = [
     message:
       "Patient a bit more confused than baseline, obs machine not available yet",
     revealAtIntel1:
-      "Got obs done — temp 38.6, HR 110, BP 98 systolic. This is more than confusion; she looks septic, though the source isn't obvious yet.",
+      "He’s on day four of antibiotics. Temperature and CRP are settling but the creatinine is rising. The nurse has noticed new jerks.",
     revealAtIntel2:
       "Full picture: 84F with new delirium driven by urosepsis — lactate 2.8, CRP high. Needs the sepsis six and review now, not a morning ward-round job.",
     sender: "Elderly care nurse",
@@ -642,7 +643,7 @@ const rawBleepPack: RawBleepPackItem[] = [
     locationId: "cardiology",
     message: "Post-PCI patient sweaty and anxious, ECG machine being borrowed",
     revealAtIntel1:
-      "Got an ECG — ST elevation in the territory he was stented this morning. He's sweaty, clammy and in pain. This is acute.",
+      "Two hours since femoral PCI. He has new back pain and the systolic is down to 80. No fresh ST changes.",
     revealAtIntel2:
       "Full picture: acute stent thrombosis — re-occlusion of the culprit vessel. A cath-lab emergency. Needs immediate cardiology and reactivation of the primary PCI pathway.",
     sender: "Cardiology nurse",

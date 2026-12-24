@@ -1,9 +1,5 @@
-import type {
-  Encounter,
-  EncounterStep,
-  TaskTemplate,
-  TeamMemberId,
-} from "./types";
+import { questionStep, type Question } from "./clinical";
+import type { Encounter, TaskTemplate, TeamMemberId } from "./types";
 
 export const sites = {
   bridge: {
@@ -13,18 +9,8 @@ export const sites = {
     message: "Bed 14 is ready. Both hospitals are sending someone.",
     sender: "Jo · Bed manager",
     title: "One bed, two ambulances",
-    vignette:
-      "Mrs Cole is breathless in the assessment bay. Her monitored bed has just been promised to a transfer. The board still lists her bed as empty.",
     observations:
       "She is breathing faster and needs more oxygen than on arrival.",
-    examination: "She keeps stopping halfway through sentences.",
-    results: "The transfer sheet carries yesterday’s date.",
-    plan: "Review Mrs Cole with the nurse and ask Jo to reconcile the transfers",
-    delay: "Let both ambulances arrive before sorting the list",
-    early:
-      "Jo finds a duplicate booking. Mrs Cole has a monitored space, but the night nurse still needs a review plan.",
-    late: "The transfer arrives. Mrs Cole is now too breathless to give her name and neither team has picked up her chart.",
-    close: "Agree a joint review and give the nurse a named contact",
     callback: "Mrs Cole’s settled. Can you cancel the second transfer?",
     crisis:
       "Mrs Cole is worse in the assessment bay. Both teams thought the other was reviewing her.",
@@ -37,17 +23,7 @@ export const sites = {
       "Mr Bell’s CT is back. Perforated appendix. Surgery want a medical review.",
     sender: "Sam · FY2",
     title: "The patient between teams",
-    vignette:
-      "Mr Bell is waiting on the surgical assessment unit. ‘They said he’s medical because he takes amlodipine.’",
     observations: "His pulse is climbing and his blood pressure is falling.",
-    examination: "He looks clammy and guards his abdomen.",
-    results: "CT abdomen confirmed a perforated appendix at 20:47.",
-    plan: "Call the surgical registrar to the bedside and review him together",
-    delay: "Send the referral back for a more specific question",
-    early:
-      "The surgical registrar joins you. Mr Bell is more alert, but his BP is still low.",
-    late: "Mr Bell is drowsy. The nurse has called the emergency team.",
-    close: "Arrange a senior review together and confirm who stays with him",
     callback:
       "Sam here. Mr Bell is improving. Can we agree which team updates his daughter?",
     crisis:
@@ -60,22 +36,12 @@ export const sites = {
     message: "Bay 3 has stopped alarming. This is apparently the problem.",
     sender: "Priya · FY1",
     title: "The silent bay",
-    vignette:
-      "Ms Shah feels increasingly tired. The screen shows a pulse of 72. You count 118 at her wrist.",
     observations:
       "Her breathing is shallow. The displayed pulse hasn’t changed for ten minutes.",
-    examination: "She briefly opens her eyes when spoken to.",
-    results: "The monitor is displaying a demonstration trace.",
-    plan: "Review Ms Shah with the ward team and arrange working monitoring",
-    delay: "Ask estates to check the power supply first",
-    early:
-      "A replacement monitor arrives. Ms Shah is talking again but the new readings keep drifting.",
-    late: "Estates find no fault with the socket. Ms Shah is now difficult to rouse and the nurse needs help.",
-    close: "Bring in senior support and agree who will repeat the checks",
     callback:
-      "Priya here. Ms Shah is brighter. Can we get the demo monitor removed before it goes back into circulation?",
+      "Priya here. Ms Shah’s stable on the ventilator. Can we get the demo monitor removed before it goes back into circulation?",
     crisis:
-      "Ms Shah is harder to wake. The temporary monitor has gone to another ward.",
+      "Ms Shah’s airway pressures are rising. The ventilator keeps alarming.",
   },
 } as const;
 export type Site = keyof typeof sites;
@@ -132,97 +98,107 @@ export function opening(
       : ["fy1", "trusted_fy2", "bed_manager", "locum_no_login"],
   };
 }
+const admission: Record<Site, [Question, Question, string]> = {
+  bridge: [
+    [
+      "Mrs Cole is in pulmonary oedema. Her monitored bed has been booked twice. Echo on admission showed a calcified aortic valve, area 0.76 cm², mean gradient 28 mmHg, LVEF 28% and stroke volume index 26 mL/m². Rhythm is sinus.",
+      "Which test after stabilisation best distinguishes true severe stenosis from incomplete opening due to poor flow?",
+      [
+        "Low-dose dobutamine stress echo",
+        "Exercise stress echo",
+        "Adenosine stress perfusion MRI",
+        "Repeat resting echo after a dose of nitrate",
+        "Transoesophageal Doppler of pulmonary venous flow",
+      ],
+      "Reduced EF, low stroke volume and discordant area and gradient suggest classical low-flow, low-gradient aortic stenosis. Increasing flow can show whether the valve area remains fixed.",
+    ],
+    [
+      "Jo has found the duplicate booking. An old stress study turns up under Mrs Cole’s previous surname. Stroke volume rose by 26%, mean gradient from 27 to 46 mmHg and valve area from 0.75 to 0.79 cm².",
+      "How would you interpret the old study?",
+      [
+        "True severe stenosis with flow reserve",
+        "Pseudo-severe stenosis with flow reserve",
+        "True severe stenosis without flow reserve",
+        "Paradoxical low-flow stenosis with preserved EF",
+        "Indeterminate severity due to inadequate augmentation",
+      ],
+      "Stroke volume rose by more than 20%, demonstrating flow reserve. The mean gradient exceeded 40 mmHg while the valve area remained below 1 cm², supporting true severe stenosis.",
+    ],
+    "Mrs Cole needs CPAP while the bed manager finds a monitored space.",
+  ],
+  quay: [
+    [
+      "Mr Bell has a perforated appendix. ‘They said he’s medical because he takes amlodipine.’ He needs theatre now. He also takes dabigatran. Last dose two hours ago, creatinine clearance 22 mL/min. INR 1.1. Surgery ask if there’s active drug.",
+      "Which available assay is best for quantifying residual anticoagulant activity?",
+      [
+        "Dabigatran-calibrated dilute thrombin time",
+        "Unfractionated heparin anti-Xa assay",
+        "Prothrombin time with a sensitive thromboplastin",
+        "Activated partial thromboplastin time",
+        "Standard thrombin time without dilution",
+      ],
+      "Calibrated dilute thrombin time measures dabigatran activity. Standard thrombin time is very sensitive but rapidly goes off scale. A normal INR is unhelpful here.",
+    ],
+    [
+      "The urgent sample shows a substantial drug level. Mr Bell is hypotensive despite resuscitation and antibiotics. Anaesthetics and surgery are ready for immediate source control.",
+      "Which specific reversal strategy is indicated?",
+      [
+        "IV idarucizumab",
+        "IV andexanet alfa",
+        "Four-factor PCC plus IV vitamin K",
+        "Protamine by slow IV injection",
+        "Haemodialysis before induction",
+      ],
+      "Idarucizumab binds dabigatran and is indicated when urgent surgery requires rapid reversal. Dialysis removes dabigatran but takes time. Andexanet targets factor Xa inhibitors.",
+    ],
+    "The anaesthetist rings again. Mr Bell now needs vasopressor support.",
+  ],
+  hill: [
+    [
+      "Ms Shah has myasthenia gravis. The monitor reads 72. You count 118. It’s on demo mode. With a working monitor her saturation is 97% on air. She has a weak cough and pools saliva. Vital capacity has fallen from 1.6 to 0.8 L in two hours. Weight 65 kg. PaCO₂ 5.6 kPa.",
+      "Which respiratory strategy is most appropriate now?",
+      [
+        "Urgent anaesthetic airway control and invasive ventilation",
+        "Trial of NIV with mechanical cough assistance",
+        "High-flow nasal oxygen with serial blood gases",
+        "CPAP and continuous capnography",
+        "Intensive chest physiotherapy and repeat spirometry",
+      ],
+      "Rapidly falling vital capacity, now about 12 mL/kg, and bulbar weakness with poor secretion clearance put the airway at risk. Oxygen saturation can be preserved until late.",
+    ],
+    [
+      "Ms Shah is intubated. Neurology arrange plasma exchange. The anaesthetist asks which response to neuromuscular blockade is typical of untreated generalised myasthenia.",
+      "Which combination is expected in the absence of anticholinesterase treatment?",
+      [
+        "Resistance to suxamethonium and sensitivity to rocuronium",
+        "Sensitivity to suxamethonium and resistance to rocuronium",
+        "Increased sensitivity to both agents",
+        "Resistance to both agents",
+        "Normal response to suxamethonium and resistance to rocuronium",
+      ],
+      "Fewer functional acetylcholine receptors reduce sensitivity to depolarising block and increase sensitivity to non-depolarising block. Anticholinesterases can prolong suxamethonium action.",
+    ],
+    "Ms Shah has an apnoeic episode before the airway team arrive.",
+  ],
+};
 export const nightEncounters: Encounter[] = (Object.keys(sites) as Site[]).map(
   (site) => {
-    const s = sites[site];
-    const first: EncounterStep = {
-      id: "call",
-      title: "First contact",
-      vignette: s.vignette,
-      observations: s.observations,
-      examination: s.examination,
-      investigations: [s.results],
-      choices: [
-        {
-          id: "best",
-          label: s.plan,
-          feedback: s.early,
-          consequence: { time: 6, focus: -2, patientSafety: 3 },
-          nextStepId: "review",
-        },
-        {
-          id: "phone",
-          label: "Ask the nurse to stay while you call for support",
-          feedback: "Help is coming. The nurse calls back with an update.",
-          consequence: { time: 9, reputation: 2, focus: -3 },
-          nextStepId: "review",
-        },
-        {
-          id: "unsafe",
-          label: s.delay,
-          feedback: s.late,
-          consequence: { time: 12, patientSafety: -7, dangerousDelays: 1 },
-          unsafe: true,
-          nextStepId: "rescue",
-        },
-      ],
+    const s = sites[site],
+      [a, b, worse] = admission[site];
+    const first = questionStep(a, "opening", "call");
+    const review = questionStep(b, "followup", "review");
+    const rescue = {
+      ...review,
+      id: "rescue",
+      vignette: worse + " " + review.vignette,
     };
-    function follow(rescue: boolean): EncounterStep {
-      return {
-        id: rescue ? "rescue" : "review",
-        title: rescue ? "Urgent call back" : "Joint review",
-        vignette: rescue ? s.late : s.early,
-        observations: rescue
-          ? "The bedside team reports further deterioration."
-          : "The trend still needs watching.",
-        examination: rescue
-          ? "Less responsive than at first contact."
-          : "Responds to voice.",
-        investigations: [
-          rescue ? "An urgent review is overdue." : "Repeat checks are due.",
-        ],
-        choices: [
-          {
-            id: "best",
-            label: s.close,
-            feedback: "The team has a plan. They’ll ring back in 30 minutes.",
-            consequence: {
-              time: rescue ? 15 : 8,
-              patientSafety: 6,
-              score: 55,
-              patientsStabilised: 1,
-              handoverQuality: 4,
-            },
-          },
-          {
-            id: "partial",
-            label: "Leave a written plan with the nurse in charge",
-            feedback: "The nurse takes the plan and sets a 30-minute reminder.",
-            consequence: { time: 5, focus: -3, score: 15 },
-          },
-          {
-            id: "unsafe",
-            label: "Leave without confirming ownership",
-            feedback:
-              "Nobody takes over. The ward will call again in 12 minutes.",
-            unsafe: true,
-            consequence: {
-              time: 2,
-              patientSafety: -6,
-              reputation: -4,
-              datix: 1,
-            },
-          },
-        ],
-      };
-    }
     return {
       ...first,
       id: "night_" + site,
       title: s.title,
       locationId: s.ward,
       category: "urgent",
-      steps: [first, follow(false), follow(true)],
+      steps: [first, review, rescue],
     };
   },
 );

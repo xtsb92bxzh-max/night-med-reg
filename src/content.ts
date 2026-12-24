@@ -1,3 +1,4 @@
+import { acuteCases, coreCases, unitCases } from "./clinical";
 import { nightEncounters } from "./nights";
 import type { Encounter, Location, PagerEvent, TaskTemplate } from "./types";
 import { bleepPackTasks } from "./bleepPack";
@@ -21,7 +22,16 @@ export const locations: Location[] = [
     id: "mau",
     name: "Medical Assessment Unit",
     flavour: "Two new admissions are still in the chairs.",
-    links: ["ed_resus", "corridor", "respiratory", "cardiology", "elderly"],
+    links: [
+      "ccu",
+      "hdu",
+      "renal_hdu",
+      "ed_resus",
+      "corridor",
+      "respiratory",
+      "cardiology",
+      "elderly",
+    ],
     timeCost: 4,
     risk: "high",
     categories: ["urgent", "ambiguous", "routine"],
@@ -74,7 +84,7 @@ export const locations: Location[] = [
     name: "ICU",
     flavour:
       "The registrar is free for a quick referral before the next transfer.",
-    links: ["ed_resus", "corridor", "lifts"],
+    links: ["ccu", "hdu", "renal_hdu", "ed_resus", "corridor", "lifts"],
     timeCost: 5,
     risk: "high",
     categories: ["emergency", "urgent"],
@@ -115,6 +125,9 @@ export const locations: Location[] = [
     name: "Main Corridor",
     flavour: "Follow the blue line for resus or the green line for the wards.",
     links: [
+      "ccu",
+      "hdu",
+      "renal_hdu",
       "ed_resus",
       "mau",
       "respiratory",
@@ -138,6 +151,9 @@ export const locations: Location[] = [
     name: "Lift Lobby",
     flavour: "One lift is reserved for transfers. The other is on five.",
     links: [
+      "ccu",
+      "hdu",
+      "renal_hdu",
       "corridor",
       "respiratory",
       "cardiology",
@@ -160,501 +176,44 @@ export const locations: Location[] = [
     categories: ["absurd", "inappropriate", "routine"],
     quirk: "Ring the duty engineer for access.",
   },
+  {
+    id: "ccu",
+    name: "CCU",
+    flavour: "The telemetry printer hasn’t stopped since handover.",
+    links: ["mau", "corridor", "lifts", "icu", "hdu", "renal_hdu"],
+    timeCost: 5,
+    risk: "volatile",
+    categories: ["emergency", "urgent"],
+    quirk: "The pacing box lives in the second drawer.",
+  },
+  {
+    id: "hdu",
+    name: "HDU",
+    flavour: "The nurse in bay one has the last three gases lined up for you.",
+    links: ["mau", "corridor", "lifts", "icu", "ccu", "renal_hdu"],
+    timeCost: 5,
+    risk: "volatile",
+    categories: ["emergency", "urgent"],
+    quirk: "Both arterial lines need re-zeroing.",
+  },
+  {
+    id: "renal_hdu",
+    name: "Renal HDU",
+    flavour: "Another filter alarm. This one’s in bed four.",
+    links: ["mau", "corridor", "lifts", "icu", "ccu", "hdu"],
+    timeCost: 5,
+    risk: "volatile",
+    categories: ["emergency", "urgent"],
+    quirk: "The dialysis charts are on the back of the machine.",
+  },
 ];
-
-const clinicalChoices = {
-  good: (label: string, feedback: string) => ({
-    id: "best",
-    label,
-    feedback,
-    resolves: true,
-    consequence: {
-      time: 14,
-      stamina: -7,
-      focus: -5,
-      reputation: 4,
-      patientSafety: 8,
-      clinicalConfidence: 6,
-      score: 160,
-      handoverQuality: 5,
-      emergenciesHandled: 1,
-      patientsStabilised: 1,
-    },
-  }),
-  partial: (label: string, feedback: string) => ({
-    id: "partial",
-    label,
-    feedback,
-    resolves: true,
-    consequence: {
-      time: 18,
-      stamina: -9,
-      focus: -8,
-      reputation: 1,
-      patientSafety: -3,
-      clinicalConfidence: 2,
-      score: 60,
-      handoverQuality: 1,
-    },
-  }),
-  unsafe: (label: string, feedback: string) => ({
-    id: "unsafe",
-    label,
-    feedback,
-    unsafe: true,
-    resolves: true,
-    consequence: {
-      time: 10,
-      stamina: -6,
-      focus: -7,
-      reputation: -6,
-      patientSafety: -18,
-      score: -120,
-      dangerousDelays: 1,
-      datix: 1,
-      consultantEscalations: 1,
-    },
-  }),
-};
 
 export const encounters: Encounter[] = [
   ...nightEncounters,
-  {
-    id: "sepsis_hypotension",
-    title: "Low BP and new confusion",
-    locationId: "mau",
-    category: "emergency",
-    vignette:
-      "A 72-year-old admitted with rigors is now grey, confused, and trying to pull off the sats probe.",
-    observations:
-      "T 39.1, HR 124, BP 78/42, RR 30, SpO2 92% on 4L, GCS 14 from baseline 15.",
-    examination:
-      "Cool peripheries, prolonged cap refill, crackles right base, mild suprapubic tenderness.",
-    investigations: [
-      "VBG lactate 5.2",
-      "WCC 21",
-      "Creatinine 198 from 86",
-      "CXR pending",
-      "Urine dip nitrites positive",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Start sepsis treatment and involve ICU",
-        "You stabilise the patient enough for ICU review. The nurse gives the tiny nod of respect.",
-      ),
-      clinicalChoices.partial(
-        "Give antibiotics and review after the chest film",
-        "Some good work, but the hypotension was the immediate threat.",
-      ),
-      clinicalChoices.unsafe(
-        "Repeat observations in 30 minutes",
-        "Her BP drops again before the next set of observations.",
-      ),
-    ],
-  },
-  {
-    id: "acute_asthma",
-    title: "Breathless and exhausted",
-    locationId: "ed_resus",
-    category: "emergency",
-    vignette:
-      "A 26-year-old with asthma is speaking in single words and looks exhausted.",
-    observations:
-      "HR 138, RR 34, SpO2 90% air, PEFR 32% best, silent-ish chest.",
-    examination:
-      "Accessory muscle use, poor air entry, no urticaria, too tired to complete sentences.",
-    investigations: ["VBG pH 7.31", "CO2 6.1", "K 3.3", "CXR no pneumothorax"],
-    choices: [
-      clinicalChoices.good(
-        "Start emergency asthma treatment and call ICU",
-        "Anaesthetics arrive while the patient is still breathing spontaneously.",
-      ),
-      clinicalChoices.partial(
-        "Give nebs and steroids, then review after the next call",
-        "They improve a little, but you nearly miss exhaustion.",
-      ),
-      clinicalChoices.unsafe(
-        "Start controlled oxygen pending a repeat gas",
-        "This is the wrong physiology. The sats fall and resus gets very loud.",
-      ),
-    ],
-  },
-  {
-    id: "copd_hypercapnia",
-    title: "Drowsy on oxygen",
-    locationId: "respiratory",
-    category: "urgent",
-    vignette:
-      "A 68-year-old with severe COPD is drowsy after oxygen was increased for sats of 86%.",
-    observations: "HR 112, RR 26, SpO2 99% on 15L, drowsy but rousable.",
-    examination: "Wheeze, poor air entry, flapping tremor, no focal neurology.",
-    investigations: [
-      "ABG pH 7.24",
-      "pCO2 10.2",
-      "pO2 18.6",
-      "HCO3 34",
-      "CXR hyperinflation",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Adjust oxygen and start the NIV pathway",
-        "Respiratory nurse finds the NIV mask and you earn a quiet victory.",
-      ),
-      clinicalChoices.partial(
-        "Continue high-flow oxygen pending respiratory review",
-        "The patient remains drowsy and needs more rescue work.",
-      ),
-      clinicalChoices.unsafe(
-        "Treat the agitation before repeating the gas",
-        "The CO2 climbs. This is a Datix-shaped decision.",
-      ),
-    ],
-  },
-  {
-    id: "nstemi",
-    title: "Central chest pressure",
-    locationId: "cardiology",
-    category: "urgent",
-    vignette:
-      "A 59-year-old with diabetes has central chest pressure and dynamic ST depression.",
-    observations: "HR 94, BP 156/88, SpO2 96%, pain 7/10.",
-    examination: "No murmur, clear chest, no heart failure, equal pulses.",
-    investigations: [
-      "Troponin 420 then 930",
-      "ECG lateral ST depression",
-      "Hb 118",
-      "Creatinine 92",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Start the ACS pathway and discuss with cardiology",
-        "Cardiology accepts with only moderate ritual resistance.",
-      ),
-      clinicalChoices.partial(
-        "Repeat the troponin in six hours",
-        "The diagnosis was already clinically strong.",
-      ),
-      clinicalChoices.unsafe(
-        "Arrange outpatient follow-up based on the first ECG",
-        "The pain worsens and your reputation takes the lift down.",
-      ),
-    ],
-  },
-  {
-    id: "broad_complex_tachy",
-    title: "Broad complexes on telemetry",
-    locationId: "cardiology",
-    category: "emergency",
-    vignette:
-      "Telemetry shows a regular broad complex tachycardia in a pale, sweaty 81-year-old.",
-    observations: "HR 178, BP 82 systolic, clammy, chest discomfort.",
-    examination:
-      "No obvious reversible drug trigger on first look; peripheral shutdown.",
-    investigations: [
-      "ECG regular broad complex tachycardia",
-      "K 4.5",
-      "Mg pending",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Call the arrest team for synchronised cardioversion",
-        "The rhythm breaks. Someone writes the time on a paper towel.",
-      ),
-      clinicalChoices.partial(
-        "Start amiodarone while arranging senior review",
-        "You are rescued by escalation, but it was getting close.",
-      ),
-      clinicalChoices.unsafe(
-        "Try a vagal manoeuvre and repeat the ECG",
-        "The blood pressure disappears from the machine and from your evening.",
-      ),
-    ],
-  },
-  {
-    id: "delirium",
-    title: "Trying to leave the ward",
-    locationId: "elderly",
-    category: "ambiguous",
-    vignette:
-      "An 86-year-old is shouting that she needs the number 42 bus and is trying to leave the ward.",
-    observations: "T 37.9, HR 106, BP 104/62, RR 22, SpO2 94%, new confusion.",
-    examination:
-      "Dry mucosa, suprapubic tenderness, bruised hip after a reported slide from chair.",
-    investigations: [
-      "Urine dip positive nitrites",
-      "Na 129",
-      "CRP 116",
-      "Hip X-ray pending",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Assess confusion, immediate risks and capacity",
-        "The nurse gets her settled back in the bay.",
-      ),
-      clinicalChoices.partial(
-        "Treat the agitation and send a urine culture",
-        "The immediate noise drops, the underlying problem remains.",
-      ),
-      clinicalChoices.unsafe(
-        "Arrange transport home at her request",
-        "This becomes the sort of story told at governance meetings.",
-      ),
-    ],
-  },
-  {
-    id: "ugi_bleed",
-    title: "Melaena and dizziness",
-    locationId: "surgical",
-    category: "emergency",
-    vignette:
-      "A patient admitted under surgeons for abdominal pain has had a large melaena and is dizzy.",
-    observations: "HR 128, BP 86/50, RR 24, SpO2 96%, pale.",
-    examination:
-      "Epigastric tenderness, cool peripheries, no stigmata recorded because nobody can find the notes.",
-    investigations: [
-      "Hb 72 from 119",
-      "Urea 18",
-      "INR 1.8 on warfarin",
-      "Group and save not yet sent",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Resuscitate and arrange emergency endoscopy",
-        "The right people arrive. The missing drug chart reappears, smugly.",
-      ),
-      clinicalChoices.partial(
-        "Start a PPI and request routine endoscopy",
-        "The physiology remains insulted.",
-      ),
-      clinicalChoices.unsafe(
-        "Start iron and repeat the blood count in the morning",
-        "The patient collapses before morning.",
-      ),
-    ],
-  },
-  {
-    id: "dka",
-    title: "Vomiting and abdominal pain",
-    locationId: "mau",
-    category: "urgent",
-    vignette:
-      "A 31-year-old with type 1 diabetes has vomiting, abdominal pain, and Kussmaul breathing.",
-    observations: "HR 122, BP 98/58, RR 30, ketotic breath, dry.",
-    examination: "No peritonism, looks dehydrated, insulin pump disconnected.",
-    investigations: [
-      "Glucose 28",
-      "Ketones 6.5",
-      "pH 7.18",
-      "K 5.7",
-      "Bicarb 9",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Start the DKA pathway with close monitoring",
-        "The SHO visibly relaxes when you explain the potassium plan.",
-      ),
-      clinicalChoices.partial(
-        "Give a single dose of insulin and repeat the gas later",
-        "The numbers improve briefly, then the problem returns.",
-      ),
-      clinicalChoices.unsafe(
-        "Wait for the potassium to fall before starting insulin",
-        "The acidosis worsens and the nurse asks the question in a tone.",
-      ),
-    ],
-  },
-  {
-    id: "aki_hyperkalaemia",
-    title: "Potassium 7.1",
-    locationId: "elderly",
-    category: "emergency",
-    vignette:
-      "Routine bloods show potassium 7.1 in a patient on ramipril, spironolactone, and trimethoprim.",
-    observations: "HR 48, BP 102/58, SpO2 97%, slightly nauseated.",
-    examination:
-      "Mild dehydration, no pulmonary oedema, bradycardic but alert.",
-    investigations: [
-      "ECG tall tented T waves",
-      "Creatinine 284 from 92",
-      "K 7.1, repeat 7.0",
-      "Bicarb 18",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Start emergency hyperkalaemia treatment with ECG monitoring",
-        "The ECG becomes less terrifying. Renal answers on the second call.",
-      ),
-      clinicalChoices.partial(
-        "Give insulin and dextrose, then repeat bloods",
-        "Better, but the ECG was asking politely to be taken seriously.",
-      ),
-      clinicalChoices.unsafe(
-        "Request a fresh sample with the morning bloods",
-        "The monitor alarm makes the teaching point.",
-      ),
-    ],
-  },
-  {
-    id: "stroke_mimic",
-    title: "New weakness and speech difficulty",
-    locationId: "ed_resus",
-    category: "urgent",
-    vignette:
-      "A 74-year-old has aphasia and right arm weakness. Onset may be 90 minutes ago, or 'sometime after tea'.",
-    observations: "HR 88 AF, BP 184/96, glucose 2.9, SpO2 97%.",
-    examination:
-      "Expressive dysphasia, right pronator drift, no seizure witnessed.",
-    investigations: [
-      "CT head no bleed",
-      "Glucose low",
-      "INR 1.1",
-      "Collateral incomplete",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Correct glucose and involve the stroke team now",
-        "The deficit partly improves after glucose, and stroke team stays engaged.",
-      ),
-      clinicalChoices.partial(
-        "Arrange CT and wait for the formal report",
-        "You lose time on a reversible contributor.",
-      ),
-      clinicalChoices.unsafe(
-        "Proceed to thrombolysis on the current history",
-        "The room becomes very quiet for the wrong reason.",
-      ),
-    ],
-  },
-  {
-    id: "pe_risk",
-    title: "Breathless after surgery",
-    locationId: "respiratory",
-    category: "urgent",
-    vignette:
-      "A post-op patient is pleuritic, tachycardic, and asking whether anxiety can cause oxygen to be 89%.",
-    observations: "HR 126, BP 118/74, RR 28, SpO2 89% air, afebrile.",
-    examination: "Clear chest, swollen left calf, no wheeze, no haemoptysis.",
-    investigations: [
-      "ECG sinus tachycardia",
-      "CXR clear",
-      "D-dimer unhelpful post-op",
-      "Creatinine 76",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Assess for PE and arrange urgent imaging",
-        "Radiology says yes without making you read the entire Wells score aloud.",
-      ),
-      clinicalChoices.partial(
-        "Request a D-dimer before arranging imaging",
-        "It comes back positive, achieving very little except lost time.",
-      ),
-      clinicalChoices.unsafe(
-        "Treat anxiety and reassess after a rest",
-        "The patient deteriorates on the ward.",
-      ),
-    ],
-  },
-  {
-    id: "end_of_life",
-    title: "A call from the family",
-    locationId: "elderly",
-    category: "urgent",
-    vignette:
-      "A frail 91-year-old with advanced heart failure and pneumonia is deteriorating. Family are on speakerphone.",
-    observations: "HR 118, BP 88/52, RR 32, SpO2 88% on 15L, drowsy.",
-    examination:
-      "Cachectic, widespread crackles, oedema, pressure damage, severe baseline dependency.",
-    investigations: [
-      "CXR bilateral consolidation",
-      "CRP 240",
-      "Creatinine 210",
-      "Previous clinic letter suggests limited reversibility",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Review wishes, agree a ceiling and document it",
-        "It is hard, humane work. The ward has a clear plan.",
-      ),
-      clinicalChoices.partial(
-        "Continue antibiotics and fluids until the morning round",
-        "The night gets longer because the plan is incomplete.",
-      ),
-      clinicalChoices.unsafe(
-        "Keep the existing resuscitation plan overnight",
-        "The family and team are left with avoidable distress.",
-      ),
-    ],
-  },
-  {
-    id: "icu_referral",
-    title: "Calling ICU",
-    locationId: "icu",
-    category: "urgent",
-    vignette:
-      "The ICU registrar answers. “Tell me what’s changed since you last saw them.”",
-    observations:
-      "Current patient: HR 122, BP 92/48 after 1L crystalloid, lactate 4.1 from 5.2, oxygen 6L, urine output poor.",
-    examination:
-      "Warm peripheries after fluid, still confused, likely pneumonia source, no clear ceiling documented yet.",
-    investigations: [
-      "CXR right lower zone consolidation",
-      "Creatinine rising",
-      "Blood cultures sent",
-      "Antibiotics in",
-      "No TEP form",
-    ],
-    choices: [
-      {
-        id: "best",
-        label: "Give the observations, response so far and reason for calling",
-        feedback:
-          "The ICU registrar accepts the referral and gives useful advice rather than a sigh.",
-        resolves: true,
-        consequence: {
-          time: 10,
-          stamina: -4,
-          focus: -4,
-          reputation: 5,
-          patientSafety: 5,
-          score: 95,
-          handoverQuality: 4,
-          clinicalConfidence: 4,
-        },
-      },
-      {
-        id: "partial",
-        label: "Ask for an immediate bedside review",
-        feedback:
-          "They come, but you lose time rebuilding the referral from scratch.",
-        resolves: true,
-        consequence: {
-          time: 16,
-          stamina: -5,
-          focus: -5,
-          reputation: -1,
-          patientSafety: 1,
-          score: 20,
-        },
-      },
-      {
-        id: "unsafe",
-        label: "Repeat the BP before deciding whether to call",
-        feedback:
-          "The patient deteriorates later with a much less controlled referral.",
-        unsafe: true,
-        resolves: true,
-        consequence: {
-          time: 6,
-          focus: -5,
-          reputation: -5,
-          patientSafety: -12,
-          score: -80,
-          dangerousDelays: 1,
-        },
-      },
-    ],
-  },
+  ...coreCases,
+  ...acuteCases,
+  ...unitCases.map((c) => c.encounter),
+
   {
     id: "radiology_gatekeeping",
     title: "CT request returned",
@@ -989,158 +548,7 @@ export const encounters: Encounter[] = [
       },
     ],
   },
-  {
-    id: "neutropenic_sepsis",
-    title: "Fever after chemotherapy",
-    locationId: "mau",
-    category: "emergency",
-    vignette:
-      "A 54-year-old on chemotherapy has rigors, a temperature, and looks much worse than the triage category suggests.",
-    observations: "T 38.8, HR 118, BP 92/54, RR 24, SpO2 95% on air.",
-    examination:
-      "PICC line in situ, no clear chest signs, mild mucositis, cool peripheries.",
-    investigations: [
-      "Neutrophils 0.2",
-      "Lactate 3.6",
-      "Creatinine 132",
-      "CXR clear",
-      "Cultures pending",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Start the emergency oncology pathway",
-        "Antibiotics are in before the clock has time to become a governance slide.",
-      ),
-      clinicalChoices.partial(
-        "Wait for the neutrophil count before treatment",
-        "The neutrophil count confirms what the history already told you.",
-      ),
-      clinicalChoices.unsafe(
-        "Arrange oral antibiotics and outpatient review",
-        "The patient returns much sicker.",
-      ),
-    ],
-  },
-  {
-    id: "hyponatraemia_seizure",
-    title: "Seizure after vomiting",
-    locationId: "ed_resus",
-    category: "emergency",
-    vignette:
-      "A patient admitted with vomiting has just had a seizure. The lab rings with the sodium result.",
-    observations: "Post-ictal, HR 102, BP 138/82, SpO2 97%, Na 112.",
-    examination: "No focal neurology after recovery, dry mucosa, no meningism.",
-    investigations: [
-      "Na 112",
-      "Serum osmolality low",
-      "Urine sodium pending",
-      "CT head not yet indicated",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Arrange monitored sodium correction with senior support",
-        "The sodium correction is controlled rather than theatrical.",
-      ),
-      clinicalChoices.partial(
-        "Restrict fluids and recheck sodium in six hours",
-        "The patient remains at risk while the plan waits.",
-      ),
-      clinicalChoices.unsafe(
-        "Continue IV saline and review on the ward round",
-        "The sodium trajectory becomes the new emergency.",
-      ),
-    ],
-  },
-  {
-    id: "meningitis",
-    title: "Fever and photophobia",
-    locationId: "ed_resus",
-    category: "urgent",
-    vignette:
-      "A 22-year-old has fever, headache, photophobia, and is becoming less coherent. CT availability is being discussed like it is the diagnosis.",
-    observations: "T 39.4, HR 126, BP 108/64, RR 24, GCS 13.",
-    examination:
-      "Neck stiffness, non-blanching rash absent, no focal deficit, no papilloedema seen.",
-    investigations: ["WCC 19", "CRP 180", "Glucose normal", "Coag normal"],
-    choices: [
-      clinicalChoices.good(
-        "Start empirical antibiotics and assess LP safety",
-        "The antibiotics go in while the CT argument loses its oxygen.",
-      ),
-      clinicalChoices.partial(
-        "Arrange CT before giving antibiotics",
-        "You lose time to a scanner that was never the first treatment.",
-      ),
-      clinicalChoices.unsafe(
-        "Treat as migraine and repeat observations",
-        "The GCS falls and the room changes temperature.",
-      ),
-    ],
-  },
-  {
-    id: "adrenal_crisis",
-    title: "Low BP on long-term steroids",
-    locationId: "mau",
-    category: "ambiguous",
-    vignette:
-      "A patient on long-term steroids has abdominal pain and vomiting. Their BP is still low after fluids.",
-    observations: "HR 116, BP 84/48, T 37.6, glucose 3.4, Na 126, K 5.8.",
-    examination:
-      "Dehydrated, diffuse abdominal tenderness, no peritonism, steroid card in wallet.",
-    investigations: [
-      "Na 126",
-      "K 5.8",
-      "Glucose 3.4",
-      "Creatinine 176",
-      "Cortisol pending but irrelevant right now",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Start emergency steroid replacement and fluids",
-        "The blood pressure finally starts negotiating.",
-      ),
-      clinicalChoices.partial(
-        "Wait for cortisol and ACTH results",
-        "The diagnosis becomes clearer while the patient remains shocked.",
-      ),
-      clinicalChoices.unsafe(
-        "Treat the potassium and reassess the BP",
-        "The shock persists despite your narrow fix.",
-      ),
-    ],
-  },
-  {
-    id: "acute_liver_failure",
-    title: "Jaundice and new drowsiness",
-    locationId: "surgical",
-    category: "urgent",
-    vignette:
-      "A patient with abdominal pain is drowsy, jaundiced, and has a paracetamol level nobody had checked because the story was vague.",
-    observations: "HR 104, BP 106/62, RR 22, GCS 14, glucose 3.1.",
-    examination:
-      "Jaundice, tender RUQ, asterixis, no ascites, confused collateral history.",
-    investigations: [
-      "ALT 4200",
-      "INR 3.2",
-      "Bilirubin 86",
-      "Paracetamol detectable",
-      "pH 7.31",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Start treatment and contact the liver unit",
-        "The liver unit call happens before the patient is too sick to travel.",
-      ),
-      clinicalChoices.partial(
-        "Repeat bloods in four hours with surgical review",
-        "The INR climbs while ownership becomes theatre.",
-      ),
-      clinicalChoices.unsafe(
-        "Give vitamin K and request morning gastro review",
-        "The patient deteriorates into a much narrower set of options.",
-      ),
-    ],
-  },
+
   {
     id: "consultant_grilling",
     title: "Morning handover",
@@ -1203,243 +611,7 @@ export const encounters: Encounter[] = [
       },
     ],
   },
-  {
-    id: "posterior_stemi",
-    title: "Persistent pain and ST depression",
-    locationId: "cardiology",
-    category: "emergency",
-    vignette:
-      "A 61-year-old with hypertension and diabetes has had central chest pain radiating to the jaw for 90 minutes. The ECG is reported as anterior ischaemia by the referring team.",
-    observations: "HR 88, BP 156/94, SpO2 96% on air, pain 8/10, diaphoretic.",
-    examination:
-      "No murmur, clear chest, equal peripheral pulses, no signs of failure.",
-    investigations: [
-      "ECG ST depression V1–V3 with dominant R wave V2 and upright T waves, inferolateral Q waves",
-      "First troponin 180 and rising",
-      "Creatinine 102",
-      "CXR no pulmonary oedema",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Activate the emergency PCI pathway",
-        "The cath lab team are surprised by the call, then grateful. Reperfusion time is preserved.",
-      ),
-      clinicalChoices.partial(
-        "Arrange early angiography via the NSTEMI pathway",
-        "The patient waits for a morning list. The posterior territory sustains avoidable injury.",
-      ),
-      clinicalChoices.unsafe(
-        "Treat pain and wait for the second troponin",
-        "The posterior MI evolves without reperfusion. The second troponin is unambiguous but too late to change the outcome.",
-      ),
-    ],
-  },
-  {
-    id: "wernicke_thiamine",
-    title: "Low glucose during alcohol withdrawal",
-    locationId: "mau",
-    category: "urgent",
-    vignette:
-      "A nurse bleeps at 02:20. A 49-year-old admitted for alcohol withdrawal is now acutely confused. BM is 2.6. The nurse asks if she can give IV glucose now. You are at the other end of the hospital.",
-    observations:
-      "BM 2.6, HR 94, BP 132/78, RR 16, SpO2 97%, confused but rousable, temperature 36.8.",
-    examination:
-      "Nystagmus noted by the nurse on prompting. Last ate four days ago. Thiamine not yet charted on admission.",
-    investigations: [
-      "BM 2.6",
-      "Na 128, Mg 0.62",
-      "Thiamine not prescribed on admission",
-      "ALP 310, ALT 190, bilirubin 34",
-    ],
-    choices: [
-      {
-        id: "best",
-        label: "Attend for urgent assessment and treatment",
-        feedback:
-          "You find nystagmus, mild ataxia, and confusion. IV Pabrinex goes in before glucose. The house officer learns something that outlasts the shift.",
-        resolves: true,
-        consequence: {
-          time: 18,
-          stamina: -9,
-          focus: -6,
-          reputation: 5,
-          patientSafety: 10,
-          clinicalConfidence: 8,
-          score: 180,
-          patientsStabilised: 1,
-        },
-      },
-      {
-        id: "partial",
-        label: "Give telephone advice and arrange a call back",
-        feedback:
-          "The glucose corrects after thiamine. Later it becomes clear the ophthalmoplegic component was more pronounced than the nurse conveyed. A second call is needed for neurology and MRI.",
-        resolves: true,
-        consequence: {
-          time: 8,
-          stamina: -3,
-          focus: -4,
-          reputation: 2,
-          patientSafety: 4,
-          clinicalConfidence: 2,
-          score: 65,
-        },
-      },
-      {
-        id: "unsafe",
-        label: "Address the glucose and review if symptoms persist",
-        feedback:
-          "Glucose goes in before thiamine. The acute confusion deepens. Wernicke's encephalopathy is later documented as an iatrogenic complication.",
-        unsafe: true,
-        resolves: true,
-        consequence: {
-          time: 5,
-          stamina: -2,
-          focus: -4,
-          reputation: -5,
-          patientSafety: -15,
-          clinicalConfidence: -2,
-          score: -100,
-          datix: 1,
-          dangerousDelays: 1,
-        },
-      },
-    ],
-  },
-  {
-    id: "ttp_thrombotic",
-    title: "Confusion and low platelets",
-    locationId: "mau",
-    category: "urgent",
-    vignette:
-      "A 32-year-old woman with no haematological history is admitted with confusion, headache, and fatigue. The blood film report mentions red cell fragments. Haematology are not picking up overnight.",
-    observations:
-      "HR 112, BP 142/88, RR 20, SpO2 97%, temperature 38.1, GCS 14.",
-    examination:
-      "Petechiae on lower limbs, jaundiced sclerae, no splenomegaly, no lymphadenopathy.",
-    investigations: [
-      "Hb 74 with schistocytes on film",
-      "Platelets 18",
-      "Creatinine 198",
-      "LDH 1840",
-      "Bilirubin 62 unconjugated",
-      "Direct Coombs negative",
-      "ADAMTS13 sent, result days away",
-      "Coagulation screen normal",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Call haematology about possible TTP",
-        "Haematology answers the second call. Plasma exchange starts overnight. The platelet transfusion that was ordered is intercepted in time.",
-      ),
-      clinicalChoices.partial(
-        "Treat for sepsis with DIC pending specialist review",
-        "The FFP does not change the platelet count. Morning haematology identifies TTP on the film and plasma exchange is arranged urgently, delayed by hours.",
-      ),
-      clinicalChoices.unsafe(
-        "Arrange a platelet transfusion and observe",
-        "The platelet count hasn’t risen. The patient is more confused.",
-      ),
-    ],
-  },
-  {
-    id: "lithium_toxicity",
-    title: "Coarse tremor and confusion",
-    locationId: "elderly",
-    category: "urgent",
-    vignette:
-      "A 67-year-old with bipolar affective disorder has taken lithium for 22 years. Their GP recently added bendroflumethiazide for newly diagnosed hypertension. They are now confused with a coarse tremor and vomiting.",
-    observations: "HR 78, BP 148/88, RR 16, SpO2 96%, GCS 12, Na 152.",
-    examination:
-      "Coarse tremor, hyperreflexia, confusion without focal neurology, dry mucous membranes.",
-    investigations: [
-      "Na 152",
-      "Creatinine 182 from baseline 88",
-      "Lithium level 2.4 mmol/L (therapeutic range 0.6–1.2)",
-      "ECG sinus rhythm with flat T waves",
-      "Urine output poor",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Stop the implicated medicines and speak to toxicology",
-        "Lithium level begins to fall with rehydration alone. Toxicology advises against dialysis at current level but sets a threshold. The GP is updated.",
-      ),
-      clinicalChoices.partial(
-        "Reduce the lithium and repeat levels in the morning",
-        "The tremor persists. Creatinine rises overnight. The level is not rechecked until 08:00.",
-      ),
-      clinicalChoices.unsafe(
-        "Restrict fluids and request endocrine review",
-        "Lithium level rises further on fluid restriction. The confusion deepens. Renal are called for emergency review.",
-      ),
-    ],
-  },
-  {
-    id: "beta_blocker_overdose",
-    title: "Collapse with a slow pulse",
-    locationId: "ed_resus",
-    category: "emergency",
-    vignette:
-      "A 58-year-old is brought in collapsed at home. The partner cannot name the medications but hands over a pill packet. The patient is barely rousable. A pill packet labelled atenolol is found beside the bed; the number remaining is unclear.",
-    observations:
-      "HR 36, BP 76/44, RR 18, SpO2 94% on 15L, GCS 9, glucose 8.4.",
-    examination:
-      "Cool peripheries, no focal neurology, no obvious trauma, no pulmonary oedema.",
-    investigations: [
-      "ECG sinus bradycardia, PR 260ms, QRS 110ms, no ST changes",
-      "VBG pH 7.22, lactate 6.1",
-      "K 5.2, glucose 8.4",
-      "Creatinine 112",
-      "Troponin pending",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Contact NPIS and start the beta-blocker toxicity pathway",
-        "NPIS confirms the approach. The rhythm responds slowly to insulin-dextrose infusion. Pacing is prepared but not required. The toxicologist has encountered this before.",
-      ),
-      clinicalChoices.partial(
-        "Treat the bradycardia and arrange echo and ICU review",
-        "The bradycardia partially responds. ICU escalates to glucagon after calling NPIS themselves, later than optimal.",
-      ),
-      clinicalChoices.unsafe(
-        "Start a septic shock workup while awaiting history",
-        "Noradrenaline provides partial pressure support. The toxidrome is identified an hour later by the ICU team.",
-      ),
-    ],
-  },
-  {
-    id: "phaeochromocytoma_crisis",
-    title: "Episodes of severe hypertension",
-    locationId: "mau",
-    category: "urgent",
-    vignette:
-      "A 38-year-old is referred from their GP with BP 226/134 and severe headache. They describe months of episodic sweating, palpitations, and anxiety attacks lasting 20–30 minutes. No regular medications.",
-    observations:
-      "HR 118, BP 228/136, RR 20, SpO2 98%, profusely sweating, visibly anxious.",
-    examination:
-      "No papilloedema, no focal neurology, no murmur, labile BP on repeated measurements ranging 180–240 systolic.",
-    investigations: [
-      "ECG sinus tachycardia with LVH voltage changes",
-      "Na 138, K 3.6, creatinine 98",
-      "Glucose 12.4",
-      "Urine dipstick normal",
-      "Plasma metanephrines not yet sent",
-    ],
-    choices: [
-      clinicalChoices.good(
-        "Discuss alpha blockade urgently with endocrine",
-        "Endocrinology are engaged. Alpha-blockade is started safely. CT abdomen eventually confirms an adrenal mass. Beta-blockade is added afterwards without incident.",
-      ),
-      clinicalChoices.partial(
-        "Start labetalol and arrange urgent imaging",
-        "BP rises transiently after labetalol. Endocrinology are called when the adrenal mass is found on CT.",
-      ),
-      clinicalChoices.unsafe(
-        "Control the heart rate first with metoprolol",
-        "BP rises to 268 systolic within minutes of metoprolol. The room fills with people very quickly. Phentolamine is located after a tense conversation with pharmacy.",
-      ),
-    ],
-  },
+
   ...scenarioPackEncounters,
 ];
 
@@ -1492,7 +664,7 @@ export const pagerEvents: PagerEvent[] = [
     locationId: "cardiology",
     message: "Chest pain, ECG probably fine but could you glance?",
     revealAtIntel1:
-      "Glanced at it — the ECG has new T-wave inversion in the lateral leads and the pain is still there. Not 'probably fine'.",
+      "New ST depression in the anterior leads. The pain is still there.",
     revealAtIntel2:
       "Full picture: dynamic ECG changes with ongoing pain and a mildly raised troponin — NSTEMI. Needs antiplatelets, anticoagulation and a cardiology referral, not just a glance.",
     sender: "Cardiology ward nurse",
@@ -1925,7 +1097,7 @@ const extraTaskTemplates: TaskTemplate[] = [
     message:
       "Reg Sense: day handover said 'COPD, probably fine' but the ABG was never repeated.",
     revealAtIntel1:
-      "Reviewed — the last ABG was hours ago and he's now drowsier on more oxygen; the gas was never repeated as the handover implied.",
+      "The last gas showed a raised CO₂. She’s drowsier since the oxygen went up.",
     revealAtIntel2:
       "Full picture: rising CO2 with a falling conscious level — hypercapnic respiratory failure brewing. Needs a fresh gas, controlled oxygen and an NIV/senior conversation now.",
     sender: "Your reg sense",
@@ -2471,6 +1643,7 @@ export const taskTemplates: TaskTemplate[] = [
   ...scenarioPackTasks,
   ...regSensePackTasks,
   ...bleepPackTasks,
+  ...unitCases.map((c) => c.task),
 ];
 
 export const itemNames = [

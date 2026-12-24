@@ -23,7 +23,7 @@ http://127.0.0.1:5173/
 
 On desktop the top bleep responds to keyboard shortcuts: `A` attend, `C`
 clarify, `E` escalate, `H` flag for handover, `D` defer, `X` ignore. While a
-patient encounter is open, press `1`–`3` to pick a choice. Your in-progress
+patient encounter is open, press `1`–`5` to pick a choice. Your in-progress
 shift is saved automatically and resumes if you reload the page.
 
 ## Checks
@@ -131,3 +131,23 @@ To try **Referral tennis**, choose Quayside General and attend Mr Bell.
 Select **Refer to surgeons**. Surgery always declines the transfer. Read
 the objection and use the buttons or keys 1–3 to argue for a bedside review.
 Each round takes one minute. Hanging up returns to the same patient.
+
+## On call
+
+Take the lift or walk from MAU to floor 6 for CCU, HDU and Renal HDU.
+Each unit has three two-stage cases. A full night also brings one
+emergency bleep from each unit, in a varying order. Time advances when
+you act. You can read the observations without racing a real-time clock.
+
+- **Emergency bleep** interrupts routine work. Attend now to pause your
+  current review and return afterwards. If you are already with another
+  patient and cover is free, you can send the emergency team instead.
+- **Escalate** opens the phone. Choose a colleague and ask for advice,
+  a joint review or a takeover. Advice gives more information. If help
+  arrives before a queued job deteriorates, you gain ten minutes.
+  Only an accepted takeover clears the job. Takeovers and emergency
+  dispatches tie up cover for 45 minutes.
+- **Defer** promises a review in 15, 30 or 60 minutes. The job stays
+  under Promised reviews until you bring it back or the ward calls.
+  Deterioration can trigger an earlier call. Miss the promised time by
+  five minutes and the ward chases you, costing reputation.

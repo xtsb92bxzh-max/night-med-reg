@@ -1,5 +1,8 @@
 import type { Site, Difficulty } from "./nights";
 export type LocationId =
+  | "ccu"
+  | "hdu"
+  | "renal_hdu"
   | "ed_resus"
   | "mau"
   | "respiratory"
@@ -116,6 +119,7 @@ export interface EncounterChoice {
 export interface EncounterStep {
   id: string;
   title?: string;
+  prompt?: string;
   vignette: string;
   observations: string;
   examination: string;
@@ -128,6 +132,7 @@ export interface Encounter {
   title: string;
   locationId: LocationId;
   category: EventCategory;
+  prompt?: string;
   vignette: string;
   observations: string;
   examination: string;
@@ -157,8 +162,20 @@ export interface ActivePager extends PagerEvent {
   deferred: boolean;
 }
 
+export type RequestKind = "advice" | "review" | "takeover";
+export type Support = {
+  target: EscalationTarget;
+  request: RequestKind;
+  reply: string;
+  status: "declined" | "advice" | "coming" | "arrived" | "accepted";
+  eta?: number;
+};
 export interface ActiveTask {
-  escalated?: boolean;
+  reviewAt?: number;
+  promisedAt?: number;
+  overdue?: boolean;
+  emergency?: boolean;
+  support?: Support;
   id: string;
   templateId: string;
   locationId: LocationId;
@@ -184,7 +201,6 @@ export interface ActiveTask {
   clarifiedAt?: number;
   revealAtIntel1?: string;
   revealAtIntel2?: string;
-  escalationHint?: EscalationTarget;
   ignored: Consequence;
   handledWell: Consequence;
   delegableTo?: TeamMemberId[];
@@ -280,7 +296,23 @@ export interface WardMomentumState {
   lastShiftedAt: number;
 }
 
+export type InterruptedCase = Pick<
+  GameState,
+  | "activeEncounterId"
+  | "activeEncounterStepId"
+  | "locationId"
+  | "attendedTask"
+  | "referral"
+  | "caseSupport"
+  | "encounterSeed"
+>;
 export interface GameState {
+  emergencyOrder?: LocationId[];
+  nextEmergencyAt?: number;
+  interrupted?: InterruptedCase[];
+  coverBusyUntil?: number;
+  caseSupport?: Support;
+  encounterSeed?: number;
   site?: Site;
   difficulty?: Difficulty;
   followUp?: { site: Site; due: number; outcome: "stable" | "urgent" };

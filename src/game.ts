@@ -1,3 +1,6 @@
+import { caseAdvice } from "./advice";
+import { wardQuestions } from "./wardQuestions";
+import { units, unitCases } from "./clinical";
 import { wardCall, bleepText } from "./wardCalls";
 import {
   colleagues,
@@ -23,6 +26,8 @@ import type {
   Encounter,
   EncounterChoice,
   EscalationTarget,
+  RequestKind,
+  Support,
   GameState,
   HandoverMemory,
   LocationId,
@@ -40,7 +45,9 @@ import type {
 const clamp = (value: number, min = 0, max = 100) =>
   Math.max(min, Math.min(max, value));
 
-const clinicalLocations = locations.map((location) => location.id);
+const clinicalLocations = locations
+  .filter((l) => !["mess", "lifts", "estates"].includes(l.id))
+  .map((location) => location.id);
 
 const uniqueItems = <T>(items: T[]): T[] => [...new Set(items)];
 
@@ -230,7 +237,7 @@ function initialResources(): ResourceItem[] {
       id: "consultant_advice",
       label: "Consultant advice token",
       charges: 1,
-      description: "Safer escalation on a hard case",
+      description: "A second opinion during a review",
       usableWhen: "encounter",
     },
     {
@@ -278,43 +285,17 @@ export function makeTask(
     deferred: false,
     intelLevel,
     markedForHandover: false,
-    escalationHint: escalationTargetFor(template),
     ignored: template.ignored,
     handledWell: template.handledWell,
     revealAtIntel1: template.revealAtIntel1,
-    revealAtIntel2: template.revealAtIntel2,
+    revealAtIntel2:
+      wardQuestions[template.id]?.[1] ??
+      encounters.find((e) => e.id === template.encounterId)?.vignette ??
+      template.revealAtIntel2,
     delegableTo: template.delegableTo,
     riskyDelegateTo: template.riskyDelegateTo,
     delegationDuration: template.delegationDuration,
   };
-}
-
-function escalationTargetFor(
-  task: Pick<
-    ActiveTask | TaskTemplate,
-    "locationId" | "category" | "source" | "trueUrgency" | "encounterId"
-  >,
-): EscalationTarget {
-  if (task.locationId === "radiology") return "radiology";
-  if (
-    task.locationId === "icu" ||
-    task.trueUrgency === "critical" ||
-    task.category === "emergency"
-  )
-    return "ICU";
-  if (
-    task.source === "system" ||
-    ["mau", "corridor", "lifts", "estates"].includes(task.locationId)
-  )
-    return "site";
-  if (
-    task.encounterId ||
-    ["cardiology", "respiratory", "elderly", "surgical", "pharmacy"].includes(
-      task.locationId,
-    )
-  )
-    return "specialty";
-  return "consultant";
 }
 
 function isBirdTask(task: Pick<ActiveTask, "templateId" | "message">): boolean {
@@ -398,8 +379,9 @@ function startingTasks(state: GameState): [ActiveTask[], number] {
     ];
   }
   const phase = shiftPhaseFor(state.minute);
-  const earlyTemplates = taskTemplates.filter((template) =>
-    phaseAllowed(template, phase),
+  const earlyTemplates = taskTemplates.filter(
+    (template) =>
+      !template.id.startsWith("unit_") && phaseAllowed(template, phase),
   );
   const pools = [
     earlyTemplates.filter(
@@ -515,6 +497,8 @@ export function startNight(
   return {
     ...state,
     site,
+    emergencyOrder: [...units.slice(seed % 3), ...units.slice(0, seed % 3)],
+    nextEmergencyAt: 55 + (seed % 15),
     difficulty,
     activeTasks: tasks,
     activePagerIds: tasks.map((t) => t.id),
@@ -790,16 +774,20 @@ export function liveTasks(
   state: GameState,
   order: BleepOrder = "priority",
 ): ActiveTask[] {
-  return [...state.activeTasks, ...fallbackPagerTasks(state)].sort((a, b) => {
-    const byRisk = priority[visibleRisk(a)] - priority[visibleRisk(b)];
-    const byTime = a.dueAt - b.dueAt;
-    if (order === "deadline") {
-      const timed = (task: ActiveTask) =>
-        !["low", "nonsense"].includes(visibleRisk(task));
-      if (timed(a) !== timed(b)) return timed(a) ? -1 : 1;
-    }
-    return order === "deadline" ? byTime || byRisk : byRisk || byTime;
-  });
+  return [...state.activeTasks, ...fallbackPagerTasks(state)]
+    .filter((t) => t.reviewAt == null)
+    .sort((a, b) => {
+      if (!!a.emergency !== !!b.emergency) return a.emergency ? -1 : 1;
+      if (!!a.overdue !== !!b.overdue) return a.overdue ? -1 : 1;
+      const byRisk = priority[visibleRisk(a)] - priority[visibleRisk(b)];
+      const byTime = a.dueAt - b.dueAt;
+      if (order === "deadline") {
+        const timed = (task: ActiveTask) =>
+          !["low", "nonsense"].includes(visibleRisk(task));
+        if (timed(a) !== timed(b)) return timed(a) ? -1 : 1;
+      }
+      return order === "deadline" ? byTime || byRisk : byRisk || byTime;
+    });
 }
 
 export function activePagers(state: GameState): ActivePager[] {
@@ -823,7 +811,12 @@ export function activePagers(state: GameState): ActivePager[] {
 function syncLegacyPagerIds(state: GameState): GameState {
   return {
     ...state,
-    activePagerIds: state.activeTasks.map((task) => task.id),
+    activePagerIds: state.activeTasks
+      .filter((t) => t.reviewAt == null)
+      .map((task) => task.id),
+    deferredPagerIds: state.activeTasks
+      .filter((t) => t.reviewAt != null)
+      .map((t) => t.id),
     pagerBacklog: state.activeTasks.filter((task) => task.source !== "treat")
       .length,
   };
@@ -1065,7 +1058,10 @@ function candidateTemplates(state: GameState): TaskTemplate[] {
   );
   const phase = shiftPhaseFor(state.minute);
   return taskTemplates
-    .filter((template) => !activeTemplateIds.has(template.id))
+    .filter(
+      (template) =>
+        !template.id.startsWith("unit_") && !activeTemplateIds.has(template.id),
+    )
     .filter((template) => !template.phases || template.phases.includes(phase))
     .map((template) => {
       const localBonus = template.locationId === state.locationId ? 5 : 0;
@@ -1241,6 +1237,200 @@ function deteriorateTask(state: GameState, task: ActiveTask): GameState {
   );
 }
 
+export function pendingEmergency(state: GameState) {
+  return state.ended ? undefined : state.activeTasks.find((t) => t.emergency);
+}
+
+function ringEmergency(state: GameState): GameState {
+  const [ward, ...rest] = state.emergencyOrder ?? [];
+  if (
+    !ward ||
+    state.nextEmergencyAt == null ||
+    state.minute < state.nextEmergencyAt ||
+    state.minute >= SHIFT_LENGTH ||
+    pendingEmergency(state)
+  )
+    return state;
+  const available = unitCases.filter(
+    (c) =>
+      c.task.locationId === ward &&
+      c.encounter.id !== state.activeEncounterId &&
+      !state.interrupted?.some((i) => i.activeEncounterId === c.encounter.id),
+  );
+  const unseen = available.filter(
+    (c) => !state.completedEncounterIds.includes(c.encounter.id),
+  );
+  const pool = unseen.length ? unseen : available;
+  if (!pool.length) return state;
+  const [roll, rngSeed] = nextRandom(state.rngSeed);
+  const { task } = pool[Math.floor(roll * pool.length)];
+  const call = {
+    ...makeTask(task, state, task.id + "-" + state.minute),
+    emergency: true,
+    intelLevel: 2 as const,
+  };
+  return addLog(
+    {
+      ...state,
+      activeTasks: [call, ...state.activeTasks],
+      rngSeed,
+      emergencyOrder: rest,
+      nextEmergencyAt: rest.length
+        ? state.minute + 175 + (rngSeed % 55)
+        : undefined,
+    },
+    "Emergency bleep · " + call.sender + " · " + call.message,
+    "bad",
+  );
+}
+
+export function attendEmergency(state: GameState): GameState {
+  const task = pendingEmergency(state);
+  if (!task) return state;
+  const {
+    locationId,
+    activeEncounterId,
+    activeEncounterStepId,
+    attendedTask,
+    referral,
+    caseSupport,
+  } = state;
+  const interrupted = [...(state.interrupted ?? [])];
+  if (activeEncounterId)
+    interrupted.push({
+      locationId,
+      activeEncounterId,
+      activeEncounterStepId,
+      attendedTask,
+      referral,
+      caseSupport,
+      encounterSeed: state.encounterSeed ?? state.rngSeed,
+    });
+  const id = task.encounterId ?? "call:" + task.templateId;
+  let next = takeOffStack(state, task);
+  next = advanceTime(
+    {
+      ...next,
+      interrupted,
+      activeEncounterId: id,
+      encounterSeed: next.rngSeed,
+      activeEncounterStepId: firstEncounterStepId(id),
+      locationId: task.locationId,
+      attendedTask: task,
+      referral: undefined,
+      caseSupport: task.support,
+    },
+    locationId === task.locationId ? 1 : 2,
+  );
+  return addLog(
+    refreshOversightAt(next, task.locationId, 8),
+    "Emergency review · " +
+      task.sender +
+      (activeEncounterId ? " · Previous case paused." : ""),
+  );
+}
+
+export function sendEmergencyTeam(state: GameState): GameState {
+  const task = pendingEmergency(state);
+  if (
+    !task ||
+    !state.activeEncounterId ||
+    (state.coverBusyUntil ?? 0) > state.minute
+  )
+    return state;
+  let next = removeTask(state, task);
+  next = remember(
+    { ...next, coverBusyUntil: state.minute + 45 },
+    { escalations: ["Emergency team took over · " + task.message] },
+  );
+  return addLog(
+    advanceTime(next, 1),
+    "Emergency team has taken over from " +
+      task.sender +
+      ". You’re staying here. Cover available again at " +
+      formatClock(state.minute + 45) +
+      ".",
+  );
+}
+
+function resumeInterrupted(state: GameState): GameState {
+  const paused = state.interrupted?.at(-1);
+  if (!paused || state.ended) return state;
+  const restored = {
+    ...state,
+    ...paused,
+    interrupted: state.interrupted?.slice(0, -1),
+  };
+  const next = advanceTime(
+    restored,
+    paused.locationId === state.locationId ? 1 : 3,
+  );
+  return addLog(
+    refreshOversightAt(next, paused.locationId, 4),
+    "Back to " + currentEncounter(next)?.title + ".",
+  );
+}
+
+export function recallTask(state: GameState, id: string): GameState {
+  const task = state.activeTasks.find((t) => t.id === id);
+  if (!task?.reviewAt || state.ended || pendingEmergency(state)) return state;
+  return addLog(
+    syncLegacyPagerIds({
+      ...state,
+      activeTasks: state.activeTasks.map((t) =>
+        t.id === id
+          ? { ...t, deferred: false, reviewAt: undefined, status: "new" }
+          : t,
+      ),
+    }),
+    "Back on your list · " + task.message,
+  );
+}
+
+function checkPromises(state: GameState): GameState {
+  let next = state;
+  for (const t of state.activeTasks) {
+    if (t.promisedAt == null || t.emergency) continue;
+    const late = next.minute >= t.promisedAt + 5 && !t.overdue;
+    const crash =
+      t.status === "deteriorated" &&
+      ["high", "critical"].includes(t.trueUrgency);
+    const ring =
+      t.reviewAt != null &&
+      (next.minute >= t.reviewAt || t.status === "deteriorated");
+    if (!ring && !late && !crash) continue;
+    const line = crash
+      ? "They’ve deteriorated. We need you here now."
+      : late
+        ? "You said " + formatClock(t.promisedAt) + ". We’re still waiting."
+        : t.status === "deteriorated"
+          ? "They’re worse. We can’t wait."
+          : "You asked me to bleep you back.";
+    if (late) next = applyConsequence(next, { reputation: -3 });
+    next = addLog(
+      {
+        ...next,
+        activeTasks: next.activeTasks.map((task) =>
+          task.id !== t.id
+            ? task
+            : {
+                ...task,
+                deferred: false,
+                reviewAt: undefined,
+                overdue: t.overdue || late,
+                emergency: crash,
+                status: task.status === "deferred" ? "new" : task.status,
+                lastUpdatedAt: next.minute,
+              },
+        ),
+      },
+      t.sender + " · “" + line + "”",
+      crash || late ? "bad" : "neutral",
+    );
+  }
+  return next;
+}
+
 function tickTaskDeterioration(state: GameState): GameState {
   let next = state;
   for (const task of [...next.activeTasks]) {
@@ -1294,7 +1484,7 @@ export function runShiftDirector(
       );
   }
 
-  next = tickTaskDeterioration(next);
+  next = checkPromises(tickTaskDeterioration(checkArrivals(next)));
   if (
     !next.ended &&
     next.followUp &&
@@ -1302,7 +1492,10 @@ export function runShiftDirector(
     next.minute < SHIFT_LENGTH
   ) {
     const { site, outcome } = next.followUp;
-    const task = makeTask(opening(site, outcome), next);
+    const task = {
+      ...makeTask(opening(site, outcome), next),
+      emergency: outcome === "urgent",
+    };
     next = addLog(
       {
         ...next,
@@ -1313,8 +1506,10 @@ export function runShiftDirector(
       outcome === "urgent" ? "bad" : "good",
     );
   }
+  next = ringEmergency(next);
   while (
     !next.ended &&
+    !pendingEmergency(next) &&
     !next.activeEncounterId &&
     next.minute < SHIFT_LENGTH &&
     next.minute >= next.nextTaskSpawnAt
@@ -1338,7 +1533,8 @@ function triggerLocationEncounter(state: GameState): GameState {
     )
   )
     return state;
-  if (state.activeEncounterId || state.ended) return state;
+  if (state.activeEncounterId || state.ended || pendingEmergency(state))
+    return state;
   const encounter = encounters.find(
     (item) =>
       !item.id.startsWith("night_") &&
@@ -1350,6 +1546,7 @@ function triggerLocationEncounter(state: GameState): GameState {
   const next = {
     ...state,
     activeEncounterId: encounter.id,
+    encounterSeed: state.rngSeed,
     activeEncounterStepId: firstEncounterStepId(encounter.id),
   };
   return addLog(
@@ -1459,6 +1656,7 @@ export function moveTo(state: GameState, locationId: LocationId): GameState {
   )!;
   const destination = locations.find((location) => location.id === locationId)!;
   if (
+    pendingEmergency(state) ||
     !current.links.includes(locationId) ||
     state.ended ||
     state.activeEncounterId
@@ -1484,6 +1682,7 @@ export function moveTo(state: GameState, locationId: LocationId): GameState {
 }
 
 function findTask(state: GameState, taskId: string): ActiveTask | undefined {
+  if (pendingEmergency(state)) return undefined;
   return liveTasks(state).find(
     (task) => task.id === taskId || task.templateId === taskId,
   );
@@ -1604,106 +1803,315 @@ function escalationTimingForTask(
   return "early";
 }
 
-function escalationConsequence(
+export const targetLabels: Record<EscalationTarget, string> = {
+  consultant: "Medical consultant",
+  ICU: "ICU registrar",
+  specialty: "Ward specialty",
+  site: "Site manager",
+  radiology: "Radiologist",
+};
+export function contactName(target: EscalationTarget, ward: LocationId) {
+  if (target !== "specialty") return targetLabels[target];
+  return (
+    (
+      {
+        ccu: "Cardiology",
+        cardiology: "Cardiology",
+        hdu: "Critical care",
+        renal_hdu: "Renal",
+        respiratory: "Respiratory",
+        elderly: "Geriatrics",
+        surgical: "Surgical",
+      } as Partial<Record<LocationId, string>>
+    )[ward]?.concat(" registrar") ?? "Duty specialty registrar"
+  );
+}
+function phoneReply(
+  state: GameState,
+  task: ActiveTask | undefined,
+  encounter: Encounter | undefined,
   target: EscalationTarget,
-  timing: "early" | "late" | "premature",
-  intelLevel: ActiveTask["intelLevel"] = 1,
-): Consequence {
-  if (timing === "premature")
-    return { time: 3, focus: -4, reputation: -4, score: -5 };
-  if (timing === "late")
+  request: RequestKind,
+): Support {
+  const ward = task?.locationId ?? state.locationId;
+  const id = task?.encounterId ?? encounter?.id;
+  const unit = unitCases.find((c) => c.encounter.id === id);
+  const sick = task
+    ? ["critical", "high"].includes(task.trueUrgency)
+    : encounter?.category === "emergency" || encounter?.category === "urgent";
+  const logistics = task
+    ? task.source === "system" ||
+      ["lifts", "estates", "corridor", "mess"].includes(ward)
+    : encounter?.category === "absurd" || encounter?.category === "routine";
+  const decline = (reply: string): Support => ({
+    target,
+    request,
+    status: "declined",
+    reply,
+  });
+  if (target === "site" && !logistics)
+    return decline(
+      "I can sort beds and staffing. You need a clinician for this one.",
+    );
+  if (target === "radiology" && ward !== "radiology")
+    return decline(
+      "There’s no imaging request on my list for this patient. Talk to the treating team first.",
+    );
+  if (logistics && target !== "site" && target !== "radiology")
+    return decline(
+      "Try the site manager. They’ve got the staffing and bed lists.",
+    );
+  if (target === "ICU" && !sick)
+    return decline(
+      "What organ support do they need? Speak to your consultant first.",
+    );
+  if (task?.intelLevel === 0 && request !== "advice")
+    return decline(
+      "I need a set of observations and a reason to come. Ring the ward and call me straight back.",
+    );
+  if (request === "advice") {
+    const clue =
+      caseAdvice(id, task ? undefined : state.activeEncounterStepId) ??
+      unit?.advice ??
+      task?.revealAtIntel2 ??
+      task?.revealAtIntel1 ??
+      encounter?.investigations[0];
     return {
-      time: 5,
-      patientSafety: 3,
-      reputation: -1,
-      clinicalConfidence: 3,
-      handoverQuality: 3,
-      consultantEscalations: 1,
-      score: 20,
+      target,
+      request,
+      status: "advice",
+      reply: clue
+        ? clue
+        : logistics
+          ? "Get the incident number and a name from the site office."
+          : "Look at the trend against their baseline and check the treatment ceiling. Call back if you need me there.",
     };
-  const intelBonus = intelLevel >= 2 ? 5 : 0;
+  }
+  if (request === "takeover") {
+    if (unit || task?.emergency || (!task && state.attendedTask?.emergency))
+      return decline(
+        "I can come and help. You’re leading this emergency until we have a plan.",
+      );
+    if (target === "radiology" && !logistics)
+      return decline(
+        "I can report the scan, but the referring team keeps the patient.",
+      );
+    if (
+      target === "ICU" &&
+      (id?.startsWith("night_") ||
+        (!task &&
+          encounter?.category !== "emergency" &&
+          state.attendedTask?.trueUrgency !== "critical") ||
+        (task && task.trueUrgency !== "critical"))
+    )
+      return decline(
+        "I can review them with you. We’ll need to agree what organ support they need before transfer.",
+      );
+    if (ward === "surgical" && target === "specialty")
+      return decline("We’re in theatre. Have you tried referring to surgery?");
+    if (
+      target === "consultant" ||
+      (target === "specialty" &&
+        (sick ||
+          !["cardiology", "respiratory", "elderly", "pharmacy"].includes(ward)))
+    )
+      return decline(
+        "I can review with you. I can’t take over that patient tonight.",
+      );
+    if ((state.coverBusyUntil ?? 0) > state.minute)
+      return decline(
+        "The cover team’s tied up until " +
+          formatClock(state.coverBusyUntil!) +
+          ". You’ll have to keep this one.",
+      );
+    return {
+      target,
+      request,
+      status: "accepted",
+      reply:
+        "I’ll take responsibility and update the ward. You can cross this off.",
+    };
+  }
+  if (target === "radiology")
+    return decline(
+      "I can advise on the scan or take the request. I can’t leave the reporting room.",
+    );
+  const eta = state.minute + 6;
   return {
-    time: target === "ICU" ? 5 : 4,
-    patientSafety: 5 + intelBonus,
-    reputation: 2,
-    clinicalConfidence: 4,
-    handoverQuality: 4,
-    consultantEscalations: target === "consultant" || target === "ICU" ? 1 : 0,
-    score: 35 + intelBonus,
+    target,
+    request,
+    status: "coming",
+    eta,
+    reply:
+      "I’ll be there by " +
+      formatClock(eta) +
+      ". Stay responsible for the plan.",
   };
 }
 
-export function escalationPreview(state: GameState, task: ActiveTask) {
-  const timing = escalationTimingForTask(state, task);
-  const target = task.escalationHint ?? escalationTargetFor(task);
-  return {
-    target,
-    timing,
-    effects: escalationConsequence(target, timing, task.intelLevel),
-  };
-}
-export function escalateTask(state: GameState, taskId: string): GameState {
-  const task = findTask(state, taskId);
-  if (!task || task.escalated || state.ended) return state;
-  const { target, timing, effects } = escalationPreview(state, task);
+function callForHelp(
+  state: GameState,
+  task: ActiveTask | undefined,
+  target: EscalationTarget,
+  request: RequestKind,
+): GameState {
+  const encounter = task ? undefined : currentEncounter(state);
+  const previous = task ? task.support : state.caseSupport;
+  if (
+    state.ended ||
+    pendingEmergency(state) ||
+    (!task && !encounter) ||
+    encounter?.id === "consultant_grilling" ||
+    (!task && state.referral && !state.referral.outcome) ||
+    previous?.status === "coming" ||
+    previous?.status === "arrived" ||
+    (previous?.status === "advice" && request === "advice")
+  )
+    return state;
+  const timing = task ? escalationTimingForTask(state, task) : "early";
+  const support = phoneReply(state, task, encounter, target, request);
+  const subject = task?.message ?? encounter!.title;
+  const locationId = task?.locationId ?? state.locationId;
+  const name = contactName(target, locationId);
+  const accepted = support.status === "accepted";
   const record = {
-    id: `${task.id}:${state.minute}:${target}`,
+    id:
+      (task?.id ?? "encounter:" + encounter!.id) +
+      ":" +
+      state.minute +
+      ":" +
+      target,
     minute: state.minute,
     target,
-    subject: task.message,
-    locationId: task.locationId,
+    subject,
+    locationId,
     timing,
   };
-  let next = applyConsequence(state, effects);
-  next = {
-    ...next,
-    escalations: [...next.escalations, record],
-    activeTasks: next.activeTasks.map((item) =>
-      item.id === task.id
-        ? {
-            ...item,
-            intelLevel: Math.max(
-              item.intelLevel,
-              1,
-            ) as ActiveTask["intelLevel"],
-            markedForHandover: true,
-            escalated: true,
-            lastUpdatedAt: next.minute,
-            dueAt:
-              timing === "late"
-                ? Math.max(next.minute + 6, item.dueAt)
-                : item.dueAt + 8,
-          }
-        : item,
-    ),
-    hospitalPressure: clamp(
-      next.hospitalPressure + (timing === "premature" ? 2 : -4),
-    ),
-  };
-  next = runShiftDirector(next, effects.time ?? 0);
-  next = remember(next, {
-    escalations: [`${target} for ${task.message}`],
-    markedTasks: [taskRiskLabel(task)],
-    unresolvedRisks: [task.message],
+  let next = applyConsequence(state, {
+    time: accepted ? 4 : 2,
+    reputation: support.status === "coming" ? (timing === "early" ? 1 : -1) : 0,
+    consultantEscalations: target === "consultant" ? 1 : 0,
   });
-  next = alterWardMomentum(
-    next,
-    task.locationId,
-    timing === "premature" ? 1 : -5,
-    [],
-    timing === "early" ? ["fragile"] : [],
-  );
-  const timingText =
-    timing === "early"
-      ? "early enough to help"
-      : timing === "late"
-        ? "late, but still useful"
-        : "too soon to give a clear account";
+  next = { ...next, escalations: [...state.escalations, record] };
+  if (accepted) {
+    next = { ...next, coverBusyUntil: next.minute + 45 };
+    if (task) next = removeTask(next, task);
+    else {
+      if (state.attendedTask) next = recordClosure(next, state.attendedTask);
+      next = {
+        ...next,
+        activeEncounterId: undefined,
+        encounterSeed: undefined,
+        attendedTask: undefined,
+        caseSupport: undefined,
+        activeEncounterStepId: undefined,
+        referral: undefined,
+        completedEncounterIds: uniqueItems([
+          ...next.completedEncounterIds,
+          encounter!.id,
+        ]),
+      };
+    }
+  } else if (task) {
+    next = {
+      ...next,
+      activeTasks: next.activeTasks.map((t) =>
+        t.id === task.id
+          ? {
+              ...t,
+              support,
+              intelLevel: support.status === "advice" ? 2 : t.intelLevel,
+            }
+          : t,
+      ),
+    };
+  } else next = { ...next, caseSupport: support };
+  next = remember(next, {
+    escalations: [name + " · " + support.status + " · " + subject],
+  });
+  next = runShiftDirector(next, accepted ? 4 : 2);
   return addLog(
     syncLegacyPagerIds(next),
-    `Escalated to ${target}: ${task.message}. Timing: ${timingText}.`,
-    timing === "premature" ? "neutral" : "good",
+    name +
+      " · “" +
+      support.reply +
+      "”" +
+      (accepted
+        ? " Cover busy until " + formatClock(next.coverBusyUntil!) + "."
+        : ""),
+    support.status === "declined" ? "neutral" : "good",
   );
+}
+export function escalateTask(
+  state: GameState,
+  taskId: string,
+  target?: EscalationTarget,
+  request: RequestKind = "review",
+) {
+  const task = findTask(state, taskId);
+  return task
+    ? callForHelp(state, task, target ?? "consultant", request)
+    : state;
+}
+export function escalateEncounter(
+  state: GameState,
+  target: EscalationTarget = "consultant",
+  request: RequestKind = "review",
+) {
+  return callForHelp(state, undefined, target, request);
+}
+export function helpOnWay(support?: Support) {
+  return support?.status === "coming" || support?.status === "arrived";
+}
+
+function checkArrivals(state: GameState): GameState {
+  let next = state;
+  function arrived(
+    support: Support | undefined,
+    ward: LocationId,
+    deadline?: number,
+  ) {
+    if (
+      support?.status !== "coming" ||
+      support.eta == null ||
+      support.eta > state.minute
+    )
+      return support;
+    const inTime = deadline == null || support.eta < deadline;
+    const name = contactName(support.target, ward);
+    next = alterWardMomentum(
+      applyConsequence(next, { patientSafety: inTime ? 3 : 0 }),
+      ward,
+      -6,
+    );
+    const reply =
+      deadline == null
+        ? "I’m here. We’ll review together."
+        : inTime
+          ? "I’ve started the review. You have another ten minutes."
+          : "I got here after the patient deteriorated.";
+    next = addLog(
+      { ...next, hospitalPressure: clamp(next.hospitalPressure - 4) },
+      name + " · “" + reply + "”",
+    );
+    return { ...support, status: "arrived" as const, reply };
+  }
+  const activeTasks = state.activeTasks.map((t) => {
+    const support = arrived(t.support, t.locationId, t.dueAt);
+    return support === t.support
+      ? t
+      : {
+          ...t,
+          support,
+          dueAt: t.dueAt + ((support?.eta ?? Infinity) < t.dueAt ? 10 : 0),
+        };
+  });
+  const caseSupport = arrived(state.caseSupport, state.locationId);
+  const interrupted = state.interrupted?.map((i) => ({
+    ...i,
+    caseSupport: arrived(i.caseSupport, i.locationId),
+  }));
+  return { ...next, activeTasks, caseSupport, interrupted };
 }
 
 export function encounterMarked(state: GameState, encounter: Encounter) {
@@ -1711,13 +2119,8 @@ export function encounterMarked(state: GameState, encounter: Encounter) {
     (m) => m === encounter.title || m.startsWith(encounter.title + " ("),
   );
 }
-export function encounterEscalated(state: GameState, encounter: Encounter) {
-  return state.escalations.some((e) =>
-    e.id.startsWith("encounter:" + encounter.id + ":"),
-  );
-}
-
 export function markEncounterForHandover(state: GameState): GameState {
+  if (pendingEmergency(state)) return state;
   const encounter = currentEncounter(state);
   if (!encounter || encounterMarked(state, encounter) || state.ended)
     return state;
@@ -1735,43 +2138,6 @@ export function markEncounterForHandover(state: GameState): GameState {
     `Marked active encounter for handover: ${encounter.title}`,
     "good",
   );
-}
-
-export function escalateEncounter(state: GameState): GameState {
-  const encounter = currentEncounter(state);
-  if (!encounter || encounterEscalated(state, encounter) || state.ended)
-    return state;
-  const target = escalationTargetFor({
-    ...encounter,
-    source: "pager" as const,
-    trueUrgency: encounter.category === "emergency" ? "critical" : "high",
-    encounterId: encounter.id,
-  });
-  const record = {
-    id: `encounter:${encounter.id}:${state.minute}:${target}`,
-    minute: state.minute,
-    target,
-    subject: encounter.title,
-    locationId: encounter.locationId,
-    timing: "early" as const,
-  };
-  let next = applyConsequence(state, escalationConsequence(target, "early"));
-  next = {
-    ...next,
-    escalations: [...next.escalations, record],
-    hospitalPressure: clamp(next.hospitalPressure - 4),
-  };
-  next = runShiftDirector(
-    next,
-    escalationConsequence(target, "early").time ?? 0,
-  );
-  next = remember(next, {
-    escalations: [`${target} for ${encounter.title}`],
-    markedTasks: [encounter.title],
-    unresolvedRisks: [encounter.title],
-  });
-  next = alterWardMomentum(next, encounter.locationId, -4);
-  return addLog(next, `Escalated to ${target}: ${encounter.title}.`, "good");
 }
 
 export function attendCost(state: GameState, task: ActiveTask) {
@@ -1812,11 +2178,17 @@ export function respondToPager(state: GameState, taskId: string): GameState {
     ...next,
     locationId: task.locationId,
     attendedTask: task,
+    caseSupport: task.support,
     activeEncounterId: id,
+    encounterSeed: next.rngSeed,
     activeEncounterStepId: firstEncounterStepId(id),
     referral: undefined,
   };
-  next = refreshOversightAt(next, task.locationId, task.regSense ? 10 : 7);
+  next = refreshOversightAt(
+    checkArrivals(next),
+    task.locationId,
+    task.regSense ? 10 : 7,
+  );
   next = remember(next, { notableRisks: [taskRiskLabel(task)] });
   const ward = locations.find((l) => l.id === task.locationId)!.name;
   return addLog(
@@ -1827,10 +2199,21 @@ export function respondToPager(state: GameState, taskId: string): GameState {
   );
 }
 
-export function deferPager(state: GameState, taskId: string): GameState {
+export function deferPager(
+  state: GameState,
+  taskId: string,
+  minutes: 15 | 30 | 60 = 15,
+): GameState {
   if (state.ended) return state;
   const task = findTask(state, taskId);
-  if (!task) return state;
+  if (
+    !task ||
+    task.penaltyApplied ||
+    task.promisedAt != null ||
+    task.source === "treat"
+  )
+    return state;
+  const promisedAt = state.minute + minutes;
   const vaguePenalty =
     task.intelLevel === 0 &&
     (task.vague ||
@@ -1845,7 +2228,8 @@ export function deferPager(state: GameState, taskId: string): GameState {
           deferred: true,
           status: "deferred" as const,
           lastUpdatedAt: state.minute,
-          dueAt: Math.max(state.minute + 6, item.dueAt - 4 - vaguePenalty),
+          reviewAt: promisedAt,
+          promisedAt,
         }
       : item,
   );
@@ -1858,7 +2242,7 @@ export function deferPager(state: GameState, taskId: string): GameState {
         state.hospitalPressure + 4 + (vaguePenalty ? 2 : 0),
       ),
     },
-    3,
+    1,
   );
   next = alterWardAcuity(
     next,
@@ -1879,7 +2263,7 @@ export function deferPager(state: GameState, taskId: string): GameState {
     });
   return addLog(
     next,
-    `Deferred: ${task.message}`,
+    `Review promised at ${formatClock(promisedAt)} · ${task.message}`,
     task.trueUrgency === "critical" ? "bad" : "neutral",
   );
 }
@@ -1997,8 +2381,8 @@ export function delegatePager(
         item.id === task.id
           ? {
               ...item,
-              status: "deferred",
-              deferred: true,
+              status: item.penaltyApplied ? "deteriorated" : "new",
+              deferred: false,
               lastUpdatedAt: next.minute,
               dueAt: Math.max(next.minute + 4, item.dueAt - 10),
             }
@@ -2054,25 +2438,9 @@ function shuffleChoices(
   return result;
 }
 
-const syntheticStepEncounterIds = new Set([
-  "sepsis_hypotension",
-  "copd_hypercapnia",
-  "nstemi",
-  "aki_hyperkalaemia",
-  "delirium",
-  "ugi_bleed",
-  "pe_risk",
-  "end_of_life",
-]);
-
-export function firstEncounterStepId(encounterId: string): string | undefined {
-  const encounter = encounters.find((item) => item.id === encounterId);
-  return (
-    encounter?.steps?.[0]?.id ??
-    (syntheticStepEncounterIds.has(encounterId) ? "assessment" : undefined)
-  );
+export function firstEncounterStepId(encounterId: string) {
+  return encounters.find((e) => e.id === encounterId)?.steps?.[0]?.id;
 }
-
 export function currentEncounterStep(encounter?: Encounter, stepId?: string) {
   if (!encounter?.steps?.length) return undefined;
   return (
@@ -2080,51 +2448,7 @@ export function currentEncounterStep(encounter?: Encounter, stepId?: string) {
   );
 }
 
-export function activeEncounterView(encounter?: Encounter, stepId?: string) {
-  if (!encounter) return undefined;
-  const authoredStep = currentEncounterStep(encounter, stepId);
-  if (authoredStep) return authoredStep;
-  if (syntheticStepEncounterIds.has(encounter.id) && stepId === "assessment") {
-    return {
-      id: "assessment",
-      title: "Assessment And Prioritisation",
-      vignette: encounter.vignette,
-      observations: encounter.observations,
-      examination: encounter.examination,
-      investigations: encounter.investigations,
-      choices: [
-        {
-          id: "assessment_best",
-          label: "Assess the patient with the nurse and call for support",
-          feedback: "The nurse reads back the plan and stays for the review.",
-          consequence: { time: 6, focus: -3, clinicalConfidence: 2, score: 20 },
-          nextStepId: "management",
-        },
-        {
-          id: "assessment_partial",
-          label: "Review the notes and latest bloods before seeing the patient",
-          feedback: "You find the bloods. The nurse is still waiting for you.",
-          consequence: { time: 8, focus: -4, patientSafety: -2 },
-          nextStepId: "management",
-        },
-        {
-          id: "assessment_unsafe",
-          label: "Give telephone advice and ask the ward to call back if worse",
-          feedback: "The nurse calls back. “I need you here now.”",
-          consequence: {
-            time: 5,
-            patientSafety: -6,
-            reputation: -2,
-            dangerousDelays: 1,
-          },
-          nextStepId: "management",
-          unsafe: true,
-        },
-      ],
-    };
-  }
-  return undefined;
-}
+export const activeEncounterView = currentEncounterStep;
 
 export function orderedEncounterChoices(
   state: GameState,
@@ -2187,7 +2511,8 @@ export function orderedEncounterChoices(
       : baseChoices;
   return shuffleChoices(
     choices,
-    state.rngSeed ^ hashText(`${encounter.id}:${step?.id ?? "base"}`),
+    (state.encounterSeed ?? state.rngSeed) ^
+      hashText(`${encounter.id}:${step?.id ?? "base"}`),
   );
 }
 
@@ -2196,7 +2521,8 @@ export function chooseEncounterOption(
   choiceId: string,
 ): GameState {
   const encounter = currentEncounter(state);
-  if (state.referral && !state.referral.outcome) return state;
+  if (pendingEmergency(state) || (state.referral && !state.referral.outcome))
+    return state;
   const choices = encounter
     ? orderedEncounterChoices(state, encounter)
     : undefined;
@@ -2230,7 +2556,11 @@ export function chooseEncounterOption(
       choice.unsafe ? 7 : -5,
     );
     return addLog(
-      { ...syncLegacyPagerIds(next), activeEncounterStepId: choice.nextStepId },
+      {
+        ...syncLegacyPagerIds(next),
+        activeEncounterStepId: choice.nextStepId,
+        caseSupport: helpOnWay(next.caseSupport) ? next.caseSupport : undefined,
+      },
       choice.feedback,
       choice.unsafe ? "bad" : "neutral",
     );
@@ -2243,7 +2573,16 @@ export function chooseEncounterOption(
   next = {
     ...next,
     activeEncounterId: undefined,
+    encounterSeed: undefined,
     attendedTask: undefined,
+    caseSupport: undefined,
+    emergenciesHandled:
+      next.emergenciesHandled +
+      (state.attendedTask?.emergency &&
+      solved &&
+      !choice.consequence.emergenciesHandled
+        ? 1
+        : 0),
     referral: undefined,
     activeEncounterStepId: undefined,
     handoverGrillingDone:
@@ -2300,6 +2639,7 @@ export function chooseEncounterOption(
         }
       : { resolvedEncounters: [encounter.title] },
   );
+  next = resumeInterrupted(next);
   next = addLog(
     syncLegacyPagerIds(next),
     choice.feedback,
@@ -2340,6 +2680,7 @@ export function chooseEncounterOption(
 }
 
 export function takeBreak(state: GameState): GameState {
+  if (pendingEmergency(state)) return state;
   if (state.locationId !== "mess" || state.ended) return state;
   const caffeineHit = state.items.includes("Coffee") ? 12 : 0;
   let next = applyConsequence(state, {
@@ -2368,6 +2709,7 @@ export function takeBreak(state: GameState): GameState {
 }
 
 export function brewCoffee(state: GameState): GameState {
+  if (pendingEmergency(state)) return state;
   if (state.ended || state.locationId !== "mess") return state;
   let next = applyConsequence(state, {
     time: 3,
@@ -2395,6 +2737,7 @@ export function brewCoffee(state: GameState): GameState {
 }
 
 export function findSnack(state: GameState): GameState {
+  if (pendingEmergency(state)) return state;
   if (
     state.ended ||
     !["mess", "corridor", "lifts", "pharmacy"].includes(state.locationId)
@@ -2498,6 +2841,7 @@ export function consumeResource(
   state: GameState,
   resourceId: ResourceItemId,
 ): GameState {
+  if (pendingEmergency(state)) return state;
   const resource = state.resources.find((item) => item.id === resourceId);
   if (!resource || resource.charges <= 0 || state.ended)
     return addLog(
@@ -2546,6 +2890,7 @@ export function checkEnding(state: GameState): GameState {
         minute: SHIFT_LENGTH,
         activeEncounterId: "consultant_grilling",
         activeEncounterStepId: firstEncounterStepId("consultant_grilling"),
+        encounterSeed: state.rngSeed,
         locationId: "mau",
       },
       "Surprise final task: consultant grilling at handover.",

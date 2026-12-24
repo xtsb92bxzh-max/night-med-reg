@@ -1165,8 +1165,8 @@ h3 {
   .cutaway-wrap {
     position: relative;
     display: grid;
-    grid-template-rows: 22px repeat(5, minmax(52px, 1fr));
-    min-height: 335px;
+    grid-template-rows: 22px repeat(6, minmax(52px, 1fr));
+    min-height: 390px;
     height: min(48vh, 390px);
     margin-bottom: 0.45rem;
     border: 1px solid #aebac0;
@@ -2236,4 +2236,74 @@ h3 {
   .ref-moves {
     grid-template-columns: 1fr;
   }
+}
+.phone .phone-summary,
+.promised,
+.phone-reply {
+  padding: 0.65rem;
+  background: #e8f3fb;
+  color: #123e62;
+  border-left: 4px solid #005eb8;
+  border-radius: 5px;
+  margin: 0.45rem 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.phone > button,
+.promised button {
+  width: 100%;
+  margin: 0.3rem 0 0;
+  text-align: left;
+  padding: 0.7rem;
+  min-height: 44px;
+  color: #123e62;
+  background: #f5fbff;
+  border: 1px solid #86acc6;
+  line-height: 1.35;
+}
+.phone > button:hover,
+.promised button:hover {
+  background: #dbedf9;
+}
+.phone > button small {
+  display: block;
+  font-weight: 400;
+  margin-top: 0.15rem;
+  font-size: 0.84rem;
+}
+.phone.critical-call {
+  border-top: 6px solid #a1221b;
+}
+.critical-call .phone-summary {
+  background: #fff0eb;
+  border-color: #a1221b;
+  color: #571409;
+}
+.phone .respond,
+.phone .respond:hover {
+  background: #a1221b;
+  color: white;
+  border: 0;
+  text-align: center;
+  margin-bottom: 0.5rem;
+}
+.promised button {
+  font-size: 0.8rem;
+  font-weight: 400;
+  padding: 0.38rem;
+}
+.encounter-panel .decision-time {
+  font-weight: 700;
+  line-height: 1.4;
+  font-size: 0.96rem;
+}
+
+.encounter-panel .decision-time {
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+.encounter-panel .decision-time span {
+  white-space: nowrap;
+  font-weight: 500;
+  font-size: 0.8rem;
 }
