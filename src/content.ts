@@ -1,3 +1,4 @@
+import { nightEncounters } from "./nights";
 import type { Encounter, Location, PagerEvent, TaskTemplate } from "./types";
 import { bleepPackTasks } from "./bleepPack";
 import { regSensePackTasks } from "./regSensePack";
@@ -26,7 +27,7 @@ export const locations: Location[] = [
     timeCost: 4,
     risk: "high",
     categories: ["urgent", "ambiguous", "routine"],
-    quirk: "Bed pressure adds a minute to most decisions.",
+    quirk: "The bed board has been full since Tuesday.",
   },
   {
     id: "respiratory",
@@ -59,7 +60,7 @@ export const locations: Location[] = [
     timeCost: 4,
     risk: "moderate",
     categories: ["urgent", "ambiguous", "routine"],
-    quirk: "Collateral history unlocks better decisions but costs time.",
+    quirk: "The family has brought a beautifully indexed folder.",
   },
   {
     id: "surgical",
@@ -137,7 +138,7 @@ export const locations: Location[] = [
     timeCost: 3,
     risk: "moderate",
     categories: ["ambiguous", "absurd", "routine"],
-    quirk: "A leak intermittently closes the quickest route.",
+    quirk: "The same bucket has been catching the same leak since induction.",
   },
   {
     id: "lifts",
@@ -154,7 +155,7 @@ export const locations: Location[] = [
     timeCost: 6,
     risk: "moderate",
     categories: ["routine", "absurd"],
-    quirk: "Broken lift delays are common; porter knowledge helps.",
+    quirk: "The porter knows which lift has a working button.",
   },
   {
     id: "estates",
@@ -228,6 +229,7 @@ const clinicalChoices = {
 };
 
 export const encounters: Encounter[] = [
+  ...nightEncounters,
   {
     id: "sepsis_hypotension",
     title: "Hypotensive Sepsis",

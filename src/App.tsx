@@ -1,6 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { ShiftDesk } from "./ShiftDesk";
+import { changes, collect, earnedBadges } from "./feedback";
+import { sites, colleagues, type Site, type Difficulty } from "./nights";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { encounters, locations, SHIFT_LENGTH } from "./content";
 import {
+  attendCost,
+  escalationPreview,
   acceptTreat,
   activeEncounterView,
   brewCoffee,
@@ -10,7 +15,7 @@ import {
   visibleRisk,
   type BleepOrder,
   deferPager,
-  delegationDuration,
+  adjustedDelegationDuration,
   delegatePager,
   dismissDatixAlert,
   dismissTreat,
@@ -22,7 +27,11 @@ import {
   handoverDebrief,
   handoverMemoryScore,
   ignorePager,
-  initialGameState,
+  startNight,
+  resourceEffects,
+  encounterMarked,
+  encounterEscalated,
+  rankPoints,
   isDelegationAppropriate,
   isTeamMemberAvailable,
   liveTasks,
@@ -73,10 +82,24 @@ function DeltaList({ consequence }: { consequence: Consequence }) {
       {entries.map(([key, value]) => (
         <span
           key={key}
-          className={Number(value) >= 0 ? "positive" : "negative"}
+          className={
+            key === "time"
+              ? "duration"
+              : (["datix", "dangerousDelays", "pagerBacklog"].includes(key)
+                    ? -1
+                    : 1) *
+                    Number(value) >=
+                  0
+                ? "positive"
+                : "negative"
+          }
         >
-          {key.replace(/([A-Z])/g, " $1")}: {Number(value) > 0 ? "+" : ""}
-          {value}
+          {key === "time"
+            ? value + "m"
+            : key.replace(/([A-Z])/g, " $1") +
+              " " +
+              (Number(value) > 0 ? "+" : "") +
+              value}
         </span>
       ))}
     </div>
@@ -311,7 +334,9 @@ function HospitalSchematicMap({
   return (
     <div className="cutaway-wrap" aria-label="Hospital cutaway map">
       <div className="building-label" aria-hidden="true">
-        Fictional NHS District General Hospital
+        {state.site
+          ? sites[state.site].name
+          : "Fictional NHS District General Hospital"}
       </div>
       {floors.map((floor) => (
         <div className="cutaway-floor" key={floor}>
@@ -365,7 +390,13 @@ function MapPanel({
     <section className="panel map-panel" aria-labelledby="map-title">
       <div className="panel-heading">
         <h2 id="map-title">Hospital Map</h2>
-        <span className={`risk ${here.risk}`}>{here.risk}</span>
+        <span className={`risk ${here.risk}`}>
+          Ward acuity {state.wardAcuity[here.id].level}/100
+        </span>
+      </div>
+      <div className="map-key">
+        Number = open calls · ! high acuity · ? overdue visit · Blue outline =
+        reachable
       </div>
       <HospitalSchematicMap
         state={state}
@@ -377,6 +408,24 @@ function MapPanel({
         <h3>{here.name}</h3>
         <p>{here.flavour}</p>
       </div>
+      {!lockedByEncounter &&
+        liveTasks(state)
+          .filter((t) => t.locationId === here.id && t.source !== "treat")
+          .map((t) => (
+            <button
+              className="local-job"
+              key={t.id}
+              onClick={() => setState(respondToPager(state, t.id))}
+            >
+              <b>
+                Attend here ·{" "}
+                {attendCost(state, t) +
+                  (t.encounterId ? 0 : (t.handledWell.time ?? 0))}
+                m{t.encounterId ? " + case" : ""}
+              </b>{" "}
+              {t.message}
+            </button>
+          ))}
       {(() => {
         const treat = state.activeTasks.find(
           (t) => t.source === "treat" && t.locationId === state.locationId,
@@ -431,21 +480,21 @@ function MapPanel({
             disabled={state.ended}
             onClick={() => setState(takeBreak(state))}
           >
-            Take a nine-minute break
+            Break · 9m (+16 stamina, +10 focus)
           </button>
           <button
             disabled={state.ended}
             onClick={() => setState(brewCoffee(state))}
             title="+caffeine and focus, costs 3m"
           >
-            Make coffee
+            Coffee · 3m (+5 focus)
           </button>
           <button
             disabled={state.ended}
             onClick={() => setState(findSnack(state))}
             title="+stamina and focus, costs 4m"
           >
-            Find snack
+            Snack · 4m (+12 stamina)
           </button>
         </div>
       )}
@@ -456,7 +505,7 @@ function MapPanel({
             onClick={() => setState(findSnack(state))}
             title="+stamina, small focus boost, costs 4m"
           >
-            Try vending/snack run
+            Snack · 4m (+{state.locationId === "pharmacy" ? 15 : 12} stamina)
           </button>
         </div>
       )}
@@ -513,21 +562,31 @@ function DelegationControls({
             const member = state.team.find((item) => item.id === memberId)!;
             const available = isTeamMemberAvailable(state, memberId);
             const appropriate = isDelegationAppropriate(task, memberId);
-            const duration = delegationDuration(task, memberId);
+            const duration = adjustedDelegationDuration(state, task, memberId);
             return (
               <button
                 key={memberId}
-                className={appropriate ? "delegate-good" : "delegate-risk"}
+                className={
+                  task.intelLevel === 0
+                    ? ""
+                    : appropriate
+                      ? "delegate-good"
+                      : "delegate-risk"
+                }
                 disabled={!available}
-                title={`${member.name}: ${appropriate ? "appropriate delegation clears pressure and builds trust" : "risky delegation may harm safety or bounce back"} · ${duration}m`}
+                title={
+                  task.intelLevel === 0
+                    ? "Clarify to check fit"
+                    : `${member.name}: ${appropriate ? "appropriate delegation clears pressure and builds trust" : "risky delegation may harm safety or bounce back"} · ${duration}m`
+                }
                 onClick={() =>
                   setState(delegatePager(state, task.id, memberId))
                 }
               >
-                {member.name}
+                {colleagues[member.id].name} · {member.name}
                 <small>
                   {available
-                    ? `${duration}m ${appropriate ? "fit" : "risk"}`
+                    ? `${duration}m ${task.intelLevel === 0 ? "fit unknown" : appropriate ? "fit" : "risk"}`
                     : `busy ${member.busyUntil - state.minute}m`}
                 </small>
               </button>
@@ -535,6 +594,22 @@ function DelegationControls({
           })}
         </div>
       )}
+    </>
+  );
+}
+
+function EscalationHint({
+  state,
+  task,
+}: {
+  state: GameState;
+  task: ActiveTask;
+}) {
+  const { target, timing, effects } = escalationPreview(state, task);
+  return (
+    <>
+      Escalate {effects.time}m ·{" "}
+      {task.intelLevel === 0 ? timing : target + " (" + timing + ")"}
     </>
   );
 }
@@ -666,12 +741,17 @@ function TaskPanel({
                   </span>
                   <span
                     className={
-                      task.dueAt - state.minute <= 10 ? "due-soon" : ""
+                      !["low", "nonsense"].includes(visibleRisk(task)) &&
+                      task.dueAt - state.minute <= 10
+                        ? "due-soon"
+                        : ""
                     }
                   >
                     {task.status === "deteriorated"
                       ? "Datix risk logged"
-                      : `${Math.max(0, task.dueAt - state.minute)}m to deterioration`}
+                      : ["low", "nonsense"].includes(visibleRisk(task))
+                        ? "No automatic penalty"
+                        : `${Math.max(0, task.dueAt - state.minute)}m ${task.intelLevel === 0 ? "to check" : "to deterioration"}`}
                   </span>
                 </div>
                 {(!compact || task.intelLevel === 0) && (
@@ -685,6 +765,23 @@ function TaskPanel({
                   {state.minute - task.createdAt}m ago
                   {!compact && ` · ${task.source.replace("_", " ")}`}
                 </small>
+                <div className="action-cost">
+                  {state.activeEncounterId
+                    ? "Finish the current case to attend"
+                    : task.encounterId
+                      ? `Attend · ${attendCost(state, task)}m then encounter`
+                      : "Attend · " +
+                        (attendCost(state, task) +
+                          (task.handledWell.time ?? 0)) +
+                        "m"}{" "}
+                  ·{" "}
+                  {task.escalated ? (
+                    "Help called"
+                  ) : (
+                    <EscalationHint task={task} state={state} />
+                  )}{" "}
+                  · Defer 3m
+                </div>
                 {task.clarifiedAt != null && (
                   <p className="bleep-update">
                     {task.intelLevel === 2
@@ -695,6 +792,12 @@ function TaskPanel({
               </div>
               <div className="pager-actions">
                 <button
+                  disabled={!!state.activeEncounterId}
+                  title={
+                    state.activeEncounterId
+                      ? "Finish the current encounter first"
+                      : "Travel directly and take ownership"
+                  }
                   onClick={() => setState(respondToPager(state, task.id))}
                 >
                   Attend
@@ -707,8 +810,11 @@ function TaskPanel({
                     ? "Clarified"
                     : `Clarify · ${clarifyCost(task)}m`}
                 </button>
-                <button onClick={() => setState(escalateTask(state, task.id))}>
-                  Escalate
+                <button
+                  disabled={task.escalated}
+                  onClick={() => setState(escalateTask(state, task.id))}
+                >
+                  {task.escalated ? "Escalated" : "Escalate"}
                 </button>
                 <button
                   onClick={() => setState(markTaskForHandover(state, task.id))}
@@ -764,8 +870,7 @@ function EncounterPanel({
       >
         <h2 id="encounter-title">Active Encounter</h2>
         <p className="muted">
-          No patient currently in front of you. This condition is usually
-          transient.
+          No open case. Attend a bleep or visit another ward.
         </p>
       </section>
     );
@@ -783,12 +888,14 @@ function EncounterPanel({
         <div className="encounter-actions">
           <button
             className="ghost"
+            disabled={encounterEscalated(state, encounter)}
             onClick={() => setState(escalateEncounter(state))}
           >
             Escalate
           </button>
           <button
             className="ghost"
+            disabled={encounterMarked(state, encounter)}
             onClick={() => setState(markEncounterForHandover(state))}
             title="Flag this active patient problem for the morning handover"
           >
@@ -870,7 +977,10 @@ function ResourcesPanel({
                     : "team-member"
                 }
               >
-                <strong>{member.name}</strong>
+                <strong>
+                  {colleagues[member.id].name} · {member.name}
+                </strong>
+                {member.assignment && <span>{member.assignment.message}</span>}
                 <span>
                   {member.busyUntil > state.minute
                     ? `Busy ${member.busyUntil - state.minute}m`
@@ -893,12 +1003,23 @@ function ResourcesPanel({
               key={resource.id}
               className="resource-button"
               disabled={!canUse(resource.id)}
-              title={resource.description}
+              title={
+                resource.usableWhen === "always"
+                  ? "Use any time"
+                  : "Requires a live " + resource.usableWhen
+              }
               onClick={() => setState(consumeResource(state, resource.id))}
             >
               <strong>{resource.label}</strong>
               <span>{resource.charges} left</span>
-              <small>{resource.description}</small>
+              <small>
+                {resource.usableWhen === "always"
+                  ? "Any time"
+                  : resource.usableWhen === "task"
+                    ? "Needs a live task"
+                    : "During an encounter"}
+              </small>
+              <DeltaList consequence={resourceEffects[resource.id]} />
             </button>
           ))}
         </div>
@@ -1054,7 +1175,13 @@ function BottomDrawers({
   );
 }
 
-function DatixWarningModal({ onDismiss }: { onDismiss: () => void }) {
+function DatixWarningModal({
+  onDismiss,
+  state,
+}: {
+  onDismiss: () => void;
+  state: GameState;
+}) {
   return (
     <div
       className="datix-warning-screen"
@@ -1068,14 +1195,14 @@ function DatixWarningModal({ onDismiss }: { onDismiss: () => void }) {
         </div>
         <h2 id="datix-title">You&apos;ve Been Datixed</h2>
         <p className="datix-subtitle">
-          A formal incident report has been filed with clinical governance.
+          {state.log.find((e) => e.minute === state.minute && e.tone === "bad")
+            ?.text ?? state.log[0]?.text}
         </p>
         <p className="datix-body">
-          Your management decision has triggered a Datix incident report. This
-          will be reviewed at the next governance meeting, shared with your
-          educational supervisor, and discussed at length in a departmental
-          audit that achieves nothing but takes three hours of a Tuesday
-          afternoon.
+          An incident report costs 60 rank points. This will be reviewed at the
+          next governance meeting, shared with your educational supervisor, and
+          discussed at length in a departmental audit that achieves nothing but
+          takes three hours of a Tuesday afternoon.
         </p>
         <p className="datix-body">
           In the meantime, please complete the incident form — in full — using
@@ -1107,6 +1234,10 @@ function EndScreen({
       <div className="end-card">
         <h2 id="end-title">{rank}</h2>
         <p>{state.endingReason}</p>
+        <p>
+          Rank points {rankPoints(state)} · Achievements tonight —{" "}
+          {earnedBadges(state).join(" · ") || "None"}
+        </p>
         <div className="debrief-list" aria-label="Handover debrief">
           {handoverDebrief(state).map((line) => (
             <p key={line}>{line}</p>
@@ -1327,23 +1458,22 @@ function MobileHelpTab() {
             can&apos;t continue
           </li>
           <li>
-            <strong>Focus</strong> — mental sharpness; low focus means worse
-            decisions
+            <strong>Focus</strong> — mental sharpness; zero ends the shift
           </li>
           <li>
-            <strong>Reputation</strong> — how the team sees you; affects
-            delegation success
+            <strong>Reputation</strong> — how the team sees you; adds to your
+            final rank
           </li>
           <li>
             <strong>Safety</strong> — patient safety score; never let this
             bottom out
           </li>
           <li>
-            <strong>Confidence</strong> — clinical confidence built by good
-            decisions
+            <strong>Confidence</strong> — each point adds one to your rank
           </li>
           <li>
-            <strong>Caffeine</strong> — temporary boost from coffee and snacks
+            <strong>Caffeine</strong> — at 40 or more, save one focus when
+            travelling, attending or clarifying
           </li>
         </ul>
 
@@ -1402,30 +1532,10 @@ function MobileHelpTab() {
         </ul>
 
         <h3 className="help-section-title">Resources</h3>
-        <ul className="help-list">
-          <li>
-            <strong>Coffee</strong> — restores Stamina &amp; Caffeine
-          </li>
-          <li>
-            <strong>Snack</strong> — small Stamina boost
-          </li>
-          <li>
-            <strong>Guideline App</strong> — improves encounter choices
-          </li>
-          <li>
-            <strong>ABG Kit</strong> — unlocks blood gas data
-          </li>
-          <li>
-            <strong>Cannula Kit</strong> — enables IV access tasks
-          </li>
-          <li>
-            <strong>Consultant Advice</strong> — escalation support
-          </li>
-          <li>
-            <strong>Radiology Persuasion</strong> — helps get scans approved
-          </li>
-        </ul>
-
+        <p>
+          Open Info for the exact time, effects and requirements of each
+          resource. Using one spends a charge.
+        </p>
         <h3 className="help-section-title">Key Locations</h3>
         <ul className="help-list">
           <li>
@@ -1514,30 +1624,47 @@ function MobileTabBar({
 }
 
 export default function App() {
-  const newRun = () => initialGameState(randomRunSeed());
+  const newRun = () => startNight(randomRunSeed());
   // Resume an in-progress shift if one was saved, otherwise start fresh.
-  const [state, setState] = useState<GameState>(() => loadGame() ?? newRun());
+  const [state, commit] = useState<GameState>(() => loadGame() ?? newRun());
+  const setState = useCallback(
+    (next: GameState) => {
+      commit((previous) =>
+        previous === state && next !== state
+          ? { ...next, lastChanges: changes(state, next) }
+          : previous,
+      );
+    },
+    [state],
+  );
   const currentEncounter = useMemo(
     () => encounters.find((item) => item.id === state.activeEncounterId),
     [state.activeEncounterId],
   );
   const isMobile = useIsMobile();
   const [order, setOrder] = useState<BleepOrder>("priority");
-  const [mobileTab, setMobileTab] = useState<MobileTab>("map");
+  const [mobileTab, setMobileTab] = useState<MobileTab>("tasks");
 
   // Discard any saved run and begin a new shift.
-  const restart = () => {
+  const start = (site: Site, difficulty: Difficulty) => {
     clearGame();
-    setState(newRun());
+    setMobileTab("tasks");
+    setOrder("priority");
+    commit(startNight(randomRunSeed(), site, difficulty));
   };
+  const restart = () =>
+    start(state.site ?? "bridge", state.difficulty ?? "standard");
+  const desk = <ShiftDesk state={state} start={start} />;
 
   // Persist the run whenever it changes; finished runs clear the save.
   useEffect(() => {
     saveGame(state);
+    collect(state);
   }, [state]);
 
   useEffect(() => {
     if (state.activeEncounterId) setMobileTab("encounter");
+    else setMobileTab((tab) => (tab === "encounter" ? "tasks" : tab));
   }, [state.activeEncounterId]);
 
   // Keyboard shortcuts for the desktop loop: act on the top bleep, or pick an
@@ -1545,7 +1672,13 @@ export default function App() {
   // up, or focus is in a text field.
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (state.ended || state.datixAlert) return;
+      if (
+        state.ended ||
+        state.datixAlert ||
+        event.repeat ||
+        document.querySelector("dialog[open]")
+      )
+        return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (
@@ -1590,12 +1723,13 @@ export default function App() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [state, order]);
+  }, [state, order, setState]);
 
   if (isMobile) {
     return (
       <main className="app mobile-app">
         <MobileHeader state={state} onRestart={restart} />
+        {desk}
         <div className="mobile-content">
           {mobileTab === "map" && (
             <MapPanel state={state} setState={setState} />
@@ -1627,6 +1761,7 @@ export default function App() {
         />
         {state.datixAlert && !state.ended && (
           <DatixWarningModal
+            state={state}
             onDismiss={() => setState(dismissDatixAlert(state))}
           />
         )}
@@ -1642,15 +1777,10 @@ export default function App() {
         className={state.activeEncounterId ? "layout encounter-mode" : "layout"}
       >
         <section className="centre-column">
-          <div className="phase-strip">
-            <span>
-              {currentEncounter
-                ? "Challenge in front of you"
-                : `${state.shiftPhase.replace("_", " ")} · next possible bleep ${formatDuration(Math.max(0, state.nextTaskSpawnAt - state.minute))}`}
-            </span>
-            <span>Fictional NHS DGH · night shift</span>
-          </div>
-          <EncounterPanel state={state} setState={setState} />
+          {desk}
+          {currentEncounter && (
+            <EncounterPanel state={state} setState={setState} />
+          )}
           <MapPanel state={state} setState={setState} />
         </section>
         <aside className="right-column">
@@ -1672,6 +1802,7 @@ export default function App() {
       />
       {state.datixAlert && !state.ended && (
         <DatixWarningModal
+          state={state}
           onDismiss={() => setState(dismissDatixAlert(state))}
         />
       )}

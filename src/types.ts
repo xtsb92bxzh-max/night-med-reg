@@ -1,3 +1,4 @@
+import type { Site, Difficulty } from "./nights";
 export type LocationId =
   | "ed_resus"
   | "mau"
@@ -158,6 +159,7 @@ export interface ActivePager extends PagerEvent {
 }
 
 export interface ActiveTask {
+  escalated?: boolean;
   id: string;
   templateId: string;
   locationId: LocationId;
@@ -227,6 +229,7 @@ export interface WardAcuityState {
 }
 
 export interface TeamMember {
+  assignment?: { message: string; success: boolean };
   id: TeamMemberId;
   name: string;
   role: string;
@@ -279,6 +282,12 @@ export interface WardMomentumState {
 }
 
 export interface GameState {
+  site?: Site;
+  difficulty?: Difficulty;
+  followUp?: { site: Site; due: number; outcome: "stable" | "urgent" };
+  closedLoop?: boolean;
+  teamReturns?: number;
+  lastChanges?: string[];
   minute: number;
   locationId: LocationId;
   stamina: number;

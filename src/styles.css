@@ -1886,3 +1886,185 @@ h3 {
   color: #124d46;
   font-size: 0.85rem;
 }
+.desk {
+  background: #f5fbff;
+  border: 1px solid #95b6cb;
+  border-left: 5px solid #005eb8;
+  border-radius: 8px;
+  padding: 0.52rem 0.7rem;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  min-width: 0;
+}
+.desk-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  color: #123e62;
+}
+.desk-heading button {
+  color: white;
+  background: #004e8f;
+  font-weight: 650;
+  padding: 0.32rem 0.62rem;
+  min-height: 32px;
+  font-size: 0.8rem;
+}
+.desk-heading h2 {
+  margin: 0;
+}
+.report {
+  max-height: 15vh;
+  overflow: auto;
+}
+.next-step {
+  font-weight: 600;
+  color: #005653;
+  margin-top: 0.2rem;
+}
+.change-row {
+  display: flex;
+  gap: 0.3rem;
+  overflow-x: auto;
+  padding: 0.35rem 0;
+}
+.change-row span {
+  white-space: nowrap;
+  background: #deecf5;
+  padding: 0.18rem 0.38rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.action-cost {
+  margin-top: 0.3rem;
+  color: #254a5b;
+  font-size: 0.75rem;
+}
+.shift-guide {
+  width: min(560px, 95vw);
+  max-height: 88dvh;
+  border: 0;
+  border-radius: 12px;
+  padding: 0 1.2rem 1rem;
+  color: #17242b;
+  line-height: 1.5;
+  font-size: 0.94rem;
+}
+.shift-guide::backdrop {
+  background: #0a243bc4;
+}
+.shift-guide .desk-heading {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 0.9rem 0;
+}
+.shift-guide summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #004e8f;
+  padding: 0.65rem 0;
+}
+.shift-guide details {
+  border-top: 1px solid #cad8e1;
+}
+.shift-guide h3 {
+  margin: 1rem 0 0.35rem;
+}
+.shift-guide p {
+  margin-bottom: 0.65rem;
+}
+.shift-guide select {
+  display: block;
+  width: 100%;
+  font: inherit;
+  padding: 0.5rem;
+  margin: 0.3rem 0 0.65rem;
+  border-radius: 5px;
+}
+.shift-guide form {
+  padding: 0.85rem;
+  background: #eff6fb;
+  margin-bottom: 0.8rem;
+}
+.deltas .duration {
+  color: #1b4567;
+  background: #e1effb;
+}
+.end-card {
+  max-height: 92dvh;
+  overflow: auto;
+}
+.end-screen {
+  z-index: 201;
+}
+@media (min-width: 900px) {
+  .centre-column {
+    grid-template-rows: auto minmax(0, 1fr);
+    min-width: 0;
+  }
+  .map-panel,
+  .layout.encounter-mode .encounter-panel.active {
+    display: block;
+    overflow: auto;
+  }
+  .layout.encounter-mode .encounter-panel.active .vignette,
+  .layout.encounter-mode .clinical-grid p,
+  .layout.encounter-mode .choice span,
+  .pager.compact strong {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+  }
+  .layout.encounter-mode .choices {
+    grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
+  }
+}
+@media (max-width: 899px) {
+  .mobile-app {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .desk {
+    border-radius: 0;
+    font-size: 0.77rem;
+    padding: 0.38rem 0.65rem;
+  }
+  .desk-heading button {
+    font-size: 0.73rem;
+    flex-shrink: 0;
+  }
+  .kbd-hint {
+    display: none;
+  }
+}
+.next-call {
+  font-size: 0.75rem;
+}
+@media (max-width: 1120px) {
+  .next-call {
+    display: none;
+  }
+}
+.datix-warning-card {
+  max-height: 92dvh;
+  overflow: auto;
+}
+.map-key {
+  font-size: 0.76rem;
+  color: #374f5b;
+  margin-bottom: 0.5rem;
+}
+.local-job {
+  width: 100%;
+  text-align: left;
+  font-size: 0.82rem;
+  margin-top: 0.32rem;
+  background: #edf9f6;
+  border-color: #6ea99e;
+}
+.local-job b {
+  color: #045a50;
+  margin-right: 0.45rem;
+}

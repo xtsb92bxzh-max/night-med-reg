@@ -87,3 +87,35 @@ skipping treats. The sort choice resets to risk on reload.
 Clarify shows its time cost before you call. The latest update stays on the
 bleep card, including after you resume a saved shift. Timers highlight when
 there are ten minutes or less left.
+
+## Playing a connected shift
+
+Open **Shift guide & new night** to see what changed, when colleagues will
+return, and what counts towards your rank. Expand **Start a different night**
+to pick a hospital and pace. A new night replaces the active save. Existing
+saves continue with their original tasks until you start another shift.
+
+| Hospital          | Opening problem                       |
+| ----------------- | ------------------------------------- |
+| Bridge End DGH    | One bed and two ambulances            |
+| Quayside General  | A patient caught between specialties  |
+| Hilltop Infirmary | A monitor stuck in demonstration mode |
+
+All three hospitals share a map. The selected hospital changes the opening
+ward's acuity, the patient story and the systems call after midnight.
+Attending the opening case leads to a second decision and a callback.
+Closing the callback before the first routine spawn after midnight makes
+the later systems problem easier.
+
+Supported starts at 22 pressure and adds 10 minutes between routine bleeps.
+Standard starts at 32. Relentless starts at 38 and shortens the interval
+by 6 minutes, with a minimum of 10. Patient callbacks follow their own clock.
+
+Travel refreshes oversight. If a ward has open calls, you can pick one
+on arrival. Attending from the same ward takes one minute, compared with
+five from elsewhere. Case decisions and handling time are additional.
+
+The shift overview shows actual changes after each action. Scroll across
+the change list or open the guide to see every listed change. The log
+includes team reports, calls and deterioration during the action.
+Achievements are saved separately from the active run in browser storage.
