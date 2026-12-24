@@ -166,7 +166,9 @@ describe("Bleep triage", () => {
     );
     view.unmount();
     render(<App />);
-    expect(screen.getByText("Second update")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("article")).getByText("Second update"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Clarified" })).toBeDisabled();
   });
 
@@ -212,4 +214,33 @@ describe("Bleep triage", () => {
     expect(cards()[0]).toHaveClass("handover-marked");
     expect(cards()[2]).not.toHaveClass("handover-marked");
   });
+});
+
+it("keeps an attended bleep on the ward until the player chooses and hides outcomes", async () => {
+  const user = userEvent.setup();
+  const s = initialGameState();
+  const task = s.activeTasks.find((t) => t.id === "p_drug_chart_blue")!;
+  saveGame({ ...s, activeTasks: [task], activePagerIds: [task.id] });
+  const view = render(<App />);
+  await user.click(screen.getByRole("button", { name: "Attend" }));
+  view.unmount();
+  const resumed = render(<App />);
+  const review = screen.getByRole("region", {
+    name: /rewrite this drug chart/i,
+  });
+  const actions = review.querySelectorAll(".choice");
+  expect(actions).toHaveLength(2);
+  expect(review.querySelector(".deltas,.unsafe")).toBeNull();
+  expect(resumed.container.querySelector(".where")).toHaveTextContent(
+    "Surgical",
+  );
+  await user.click(
+    within(review).getByRole("button", { name: /check with pharmacy/i }),
+  );
+  expect(resumed.container.querySelector(".report")).toHaveTextContent(
+    "You keep the pen",
+  );
+  expect(resumed.container.querySelector(".where")).toHaveTextContent(
+    "Surgical",
+  );
 });

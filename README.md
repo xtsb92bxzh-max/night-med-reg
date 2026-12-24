@@ -119,3 +119,15 @@ The shift overview shows actual changes after each action. Scroll across
 the change list or open the guide to see every listed change. The log
 includes team reports, calls and deterioration during the action.
 Achievements are saved separately from the active run in browser storage.
+
+## Ward calls and surgery
+
+Attend moves a call from the stack into an encounter. The ward stays in
+the shift header while you decide. The time range covers the available
+choices. Effects appear after you choose. An unfinished call resumes on
+reload, including any surgical referral in progress.
+
+To try **Referral tennis**, choose Quayside General and attend Mr Bell.
+Select **Refer to surgeons**. Surgery always declines the transfer. Read
+the objection and use the buttons or keys 1–3 to argue for a bedside review.
+Each round takes one minute. Hanging up returns to the same patient.

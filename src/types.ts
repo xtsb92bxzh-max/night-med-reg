@@ -105,7 +105,6 @@ export interface Location {
 export interface EncounterChoice {
   id: string;
   label: string;
-  detail: string;
   consequence: Consequence;
   feedback: string;
   unlockItem?: string;
@@ -324,6 +323,15 @@ export interface GameState {
   deferredPagerIds: string[];
   completedEncounterIds: string[];
   activeEncounterId?: string;
+  attendedTask?: ActiveTask;
+  referral?: {
+    turn: number;
+    opening: number;
+    patience: number;
+    objections: number;
+    line: string;
+    outcome?: "review" | "cutOff" | "withdrawn";
+  };
   activeEncounterStepId?: string;
   handoverGrillingDone: boolean;
   handoverMemory: HandoverMemory;

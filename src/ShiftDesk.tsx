@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { badges, collection, earnedBadges, guidance } from "./feedback";
+import { locations } from "./content";
 import { formatClock, handoverMemoryScore, rankPoints } from "./game";
 import { sites, pace, colleagues, type Site, type Difficulty } from "./nights";
 import type { GameState } from "./types";
@@ -37,6 +38,9 @@ export function ShiftDesk({
         <button onClick={() => dialog.current?.showModal()}>
           Shift guide &amp; new night
         </button>
+      </div>
+      <div className="where">
+        Location · {locations.find((l) => l.id === s.locationId)?.name}
       </div>
       <div aria-live="polite" className="report">
         {s.lastChanges && <div>{s.log[0]?.text}</div>}
@@ -144,8 +148,13 @@ export function ShiftDesk({
           <summary>What do the buttons do?</summary>
           <p>
             <b>Attend</b> takes 5m from another ward or 1m if already there. You
-            then play the case or spend the handling time shown. Walking on the
-            map restores oversight but leaves bleeps on your list.
+            then decide what to do. Walking on the map restores oversight but
+            leaves bleeps on your list.
+          </p>
+          <p>
+            <b>Refer to surgeons</b> starts a phone call. Counter each objection
+            before your patience runs out. A win gets a review. You keep the
+            patient. Each move costs one minute and you can hang up at any time.
           </p>
           <p>
             <b>Clarify</b> reveals risk and can buy time. Better intel shortens

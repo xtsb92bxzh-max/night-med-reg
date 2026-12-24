@@ -14,7 +14,7 @@ export const sites = {
     sender: "Jo · Bed manager",
     title: "One bed, two ambulances",
     vignette:
-      "Mrs Cole is breathless in the assessment bay. Her monitored bed has just been promised to a transfer. The whiteboard insists she went home yesterday.",
+      "Mrs Cole is breathless in the assessment bay. Her monitored bed has just been promised to a transfer. The board still lists her bed as empty.",
     observations:
       "She is breathing faster and needs more oxygen than on arrival.",
     examination: "She keeps stopping halfway through sentences.",
@@ -25,8 +25,7 @@ export const sites = {
       "Jo finds a duplicate booking. Mrs Cole has a monitored space, but the night nurse still needs a review plan.",
     late: "The transfer arrives. Mrs Cole is now too breathless to give her name and neither team has picked up her chart.",
     close: "Agree a joint review and give the nurse a named contact",
-    callback:
-      "Jo here. Mrs Cole is settled. Can you close the duplicate transfer before it acquires a third ambulance?",
+    callback: "Mrs Cole’s settled. Can you cancel the second transfer?",
     crisis:
       "Mrs Cole is worse in the assessment bay. Both teams thought the other was reviewing her.",
   },
@@ -34,19 +33,20 @@ export const sites = {
     name: "Quayside General",
     ward: "surgical",
     theme: "Specialty disputes",
-    message: "Surgery says medical. Medicine says surgical. Mr Bell says ouch.",
+    message:
+      "Mr Bell’s CT is back. Perforated appendix. Surgery want a medical review.",
     sender: "Sam · FY2",
     title: "The patient between teams",
     vignette:
-      "Mr Bell has new abdominal pain after surgery. Two referrals have crossed in the ether. Someone has written ‘kindly’ in capitals.",
+      "Mr Bell is waiting on the surgical assessment unit. ‘They said he’s medical because he takes amlodipine.’",
     observations: "His pulse is climbing and his blood pressure is falling.",
     examination: "He looks clammy and guards his abdomen.",
-    results: "Repeat bloods are filed under the previous admission.",
-    plan: "Get both registrars to the bedside and retrieve the results",
+    results: "CT abdomen confirmed a perforated appendix at 20:47.",
+    plan: "Call the surgical registrar to the bedside and review him together",
     delay: "Send the referral back for a more specific question",
     early:
-      "The surgical registrar joins you. Mr Bell is more alert, but his repeat blood count has fallen.",
-    late: "Mr Bell has become drowsy while the referrals bounced. The recovery nurse finally finds his repeat blood count.",
+      "The surgical registrar joins you. Mr Bell is more alert, but his BP is still low.",
+    late: "Mr Bell is drowsy. The nurse has called the emergency team.",
     close: "Arrange a senior review together and confirm who stays with him",
     callback:
       "Sam here. Mr Bell is improving. Can we agree which team updates his daughter?",
@@ -61,16 +61,16 @@ export const sites = {
     sender: "Priya · FY1",
     title: "The silent bay",
     vignette:
-      "Ms Shah feels increasingly tired. The bedside monitor shows a perfect trace. The plug is in a socket labelled CHRISTMAS TREE ONLY.",
+      "Ms Shah feels increasingly tired. The screen shows a pulse of 72. You count 118 at her wrist.",
     observations:
       "Her breathing is shallow. The displayed pulse hasn’t changed for ten minutes.",
     examination: "She briefly opens her eyes when spoken to.",
     results: "The monitor is displaying a demonstration trace.",
     plan: "Review Ms Shah with the ward team and arrange working monitoring",
-    delay: "Wait for estates to certify the socket",
+    delay: "Ask estates to check the power supply first",
     early:
       "A replacement monitor arrives. Ms Shah is talking again but the new readings keep drifting.",
-    late: "Estates have certified the socket. Ms Shah is now difficult to rouse and the nurse needs help.",
+    late: "Estates find no fault with the socket. Ms Shah is now difficult to rouse and the nurse needs help.",
     close: "Bring in senior support and agree who will repeat the checks",
     callback:
       "Priya here. Ms Shah is brighter. Can we get the demo monitor removed before it goes back into circulation?",
@@ -85,11 +85,11 @@ export const colleagues: Record<TeamMemberId, { name: string; reply: string }> =
   {
     fy1: {
       name: "Priya",
-      reply: "Sorted. I made a list. Then I made a list of the lists.",
+      reply: "Done. I’ve put it in the notes.",
     },
     trusted_fy2: {
       name: "Sam",
-      reply: "All done. I’ve left a plan the next shift can actually read.",
+      reply: "Reviewed. I’ll hand over to the day SHO.",
     },
     locum_no_login: {
       name: "Kit",
@@ -97,7 +97,7 @@ export const colleagues: Record<TeamMemberId, { name: string; reply: string }> =
     },
     bed_manager: {
       name: "Jo",
-      reply: "Sorted. I’ve even persuaded the spreadsheet.",
+      reply: "Sorted. Can I have that bed now?",
     },
   };
 export function opening(
@@ -146,7 +146,6 @@ export const nightEncounters: Encounter[] = (Object.keys(sites) as Site[]).map(
         {
           id: "best",
           label: s.plan,
-          detail: "Get everyone working from the same information.",
           feedback: s.early,
           consequence: { time: 6, focus: -2, patientSafety: 3 },
           nextStepId: "review",
@@ -154,7 +153,6 @@ export const nightEncounters: Encounter[] = (Object.keys(sites) as Site[]).map(
         {
           id: "phone",
           label: "Ask the nurse to stay while you call for support",
-          detail: "Keep someone at the bedside while you coordinate.",
           feedback: "Help is coming. The nurse calls back with an update.",
           consequence: { time: 9, reputation: 2, focus: -3 },
           nextStepId: "review",
@@ -162,7 +160,6 @@ export const nightEncounters: Encounter[] = (Object.keys(sites) as Site[]).map(
         {
           id: "unsafe",
           label: s.delay,
-          detail: "Leave the ward holding the problem.",
           feedback: s.late,
           consequence: { time: 12, patientSafety: -7, dangerousDelays: 1 },
           unsafe: true,
@@ -188,8 +185,6 @@ export const nightEncounters: Encounter[] = (Object.keys(sites) as Site[]).map(
           {
             id: "best",
             label: s.close,
-            detail:
-              "Stay until the plan is agreed. Expect an update in 30 minutes.",
             feedback: "The team has a plan. They’ll ring back in 30 minutes.",
             consequence: {
               time: rescue ? 15 : 8,
@@ -202,14 +197,12 @@ export const nightEncounters: Encounter[] = (Object.keys(sites) as Site[]).map(
           {
             id: "partial",
             label: "Leave a written plan with the nurse in charge",
-            detail: "A quicker handoff with a scheduled call in 30 minutes.",
             feedback: "The nurse takes the plan and sets a 30-minute reminder.",
             consequence: { time: 5, focus: -3, score: 15 },
           },
           {
             id: "unsafe",
             label: "Leave without confirming ownership",
-            detail: "The ward is still waiting for a decision.",
             feedback:
               "Nobody takes over. The ward will call again in 12 minutes.",
             unsafe: true,

@@ -10,8 +10,7 @@ export const locations: Location[] = [
   {
     id: "ed_resus",
     name: "ED Resus",
-    flavour:
-      "Monitors sing in discordant thirds. Everyone is busy, but everyone knows exactly where the difficult airway trolley is.",
+    flavour: "The ambulance crew are waiting to hand over in bay two.",
     links: ["mau", "corridor", "icu"],
     timeCost: 5,
     risk: "volatile",
@@ -21,8 +20,7 @@ export const locations: Location[] = [
   {
     id: "mau",
     name: "Medical Assessment Unit",
-    flavour:
-      "The board is full, the chairs are full, and the phrase 'just needs a medics review' hangs in the air.",
+    flavour: "Two new admissions are still in the chairs.",
     links: ["ed_resus", "corridor", "respiratory", "cardiology", "elderly"],
     timeCost: 4,
     risk: "high",
@@ -32,8 +30,7 @@ export const locations: Location[] = [
   {
     id: "respiratory",
     name: "Respiratory Ward",
-    flavour:
-      "Nebulisers hiss beside an ABG machine displaying a message nobody wanted to read.",
+    flavour: "The respiratory nurse is setting up a spare NIV circuit.",
     links: ["mau", "corridor", "lifts"],
     timeCost: 4,
     risk: "high",
@@ -43,8 +40,7 @@ export const locations: Location[] = [
   {
     id: "cardiology",
     name: "Cardiology Ward",
-    flavour:
-      "A telemetry printer clatters like it is personally offended by potassium.",
+    flavour: "A strip of ECG paper runs from the desk to the floor.",
     links: ["mau", "corridor", "lifts"],
     timeCost: 4,
     risk: "high",
@@ -55,7 +51,7 @@ export const locations: Location[] = [
     id: "elderly",
     name: "Care of the Elderly",
     flavour:
-      "Bay lights are low, delirium is high, and one patient is determined to find a bus stop.",
+      "The lights are down. The nurse in charge is doing the drug round.",
     links: ["mau", "corridor", "surgical"],
     timeCost: 4,
     risk: "moderate",
@@ -66,18 +62,18 @@ export const locations: Location[] = [
     id: "surgical",
     name: "Surgical Ward",
     flavour:
-      "The referral simply says 'medical optimisation please' and somehow includes no observations.",
+      "A fresh referral is clipped to the front of the notes. “Medical optimisation please.”",
     links: ["elderly", "corridor", "pharmacy"],
     timeCost: 4,
     risk: "moderate",
     categories: ["urgent", "routine", "inappropriate"],
-    quirk: "The drug chart may be missing, present, or metaphysical.",
+    quirk: "Check the transfer folder for the chart.",
   },
   {
     id: "icu",
     name: "ICU",
     flavour:
-      "A bright, competent island. You feel both reassured and gently judged.",
+      "The registrar is free for a quick referral before the next transfer.",
     links: ["ed_resus", "corridor", "lifts"],
     timeCost: 5,
     risk: "high",
@@ -87,7 +83,7 @@ export const locations: Location[] = [
   {
     id: "radiology",
     name: "Radiology",
-    flavour: "The CT scanner is working, but only in the philosophical sense.",
+    flavour: "The radiographer is working through the overnight CT list.",
     links: ["corridor", "lifts"],
     timeCost: 5,
     risk: "moderate",
@@ -97,8 +93,7 @@ export const locations: Location[] = [
   {
     id: "pharmacy",
     name: "Pharmacy Hatch",
-    flavour:
-      "Closed, obviously. A laminated sign explains how to summon help by ritual phone call.",
+    flavour: "The hatch is shut. The on-call number is taped to the glass.",
     links: ["surgical", "corridor"],
     timeCost: 3,
     risk: "low",
@@ -108,8 +103,7 @@ export const locations: Location[] = [
   {
     id: "mess",
     name: "Doctors' Mess",
-    flavour:
-      "A sanctuary with two chairs, one working microwave, and a kettle with a handwritten warning.",
+    flavour: "Two chairs, a microwave and a pile of mugs in the sink.",
     links: ["corridor", "lifts"],
     timeCost: 3,
     risk: "low",
@@ -119,8 +113,7 @@ export const locations: Location[] = [
   {
     id: "corridor",
     name: "Main Corridor",
-    flavour:
-      "A long institutional artery of strip lighting, wheelie bins, and unclear signage.",
+    flavour: "Follow the blue line for resus or the green line for the wards.",
     links: [
       "ed_resus",
       "mau",
@@ -143,7 +136,7 @@ export const locations: Location[] = [
   {
     id: "lifts",
     name: "Lift Lobby",
-    flavour: "Three lifts. One works. It is going the other way forever.",
+    flavour: "One lift is reserved for transfers. The other is on five.",
     links: [
       "corridor",
       "respiratory",
@@ -160,21 +153,19 @@ export const locations: Location[] = [
   {
     id: "estates",
     name: "Estates Trouble Zone",
-    flavour:
-      "A service corridor where the hospital reveals its deeper architectural opinions.",
+    flavour: "The night engineer is signing out a set of keys.",
     links: ["corridor"],
     timeCost: 5,
     risk: "moderate",
     categories: ["absurd", "inappropriate", "routine"],
-    quirk: "Swipe access has feelings.",
+    quirk: "Ring the duty engineer for access.",
   },
 ];
 
 const clinicalChoices = {
-  good: (label: string, detail: string, feedback: string) => ({
+  good: (label: string, feedback: string) => ({
     id: "best",
     label,
-    detail,
     feedback,
     resolves: true,
     consequence: {
@@ -190,10 +181,9 @@ const clinicalChoices = {
       patientsStabilised: 1,
     },
   }),
-  partial: (label: string, detail: string, feedback: string) => ({
+  partial: (label: string, feedback: string) => ({
     id: "partial",
     label,
-    detail,
     feedback,
     resolves: true,
     consequence: {
@@ -207,10 +197,9 @@ const clinicalChoices = {
       handoverQuality: 1,
     },
   }),
-  unsafe: (label: string, detail: string, feedback: string) => ({
+  unsafe: (label: string, feedback: string) => ({
     id: "unsafe",
     label,
-    detail,
     feedback,
     unsafe: true,
     resolves: true,
@@ -232,7 +221,7 @@ export const encounters: Encounter[] = [
   ...nightEncounters,
   {
     id: "sepsis_hypotension",
-    title: "Hypotensive Sepsis",
+    title: "Low BP and new confusion",
     locationId: "mau",
     category: "emergency",
     vignette:
@@ -250,25 +239,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "ABCDE, cultures, broad-spectrum antibiotics, fluid bolus, senior/ICU early",
-        "Treat septic shock, reassess response, document ceilings of care and escalation.",
+        "Start sepsis treatment and involve ICU",
         "You stabilise the patient enough for ICU review. The nurse gives the tiny nod of respect.",
       ),
       clinicalChoices.partial(
-        "Give antibiotics and request CXR before reassessing",
-        "You treat infection but delay circulatory resuscitation and escalation.",
+        "Give antibiotics and review after the chest film",
         "Some good work, but the hypotension was the immediate threat.",
       ),
       clinicalChoices.unsafe(
-        "Ask for repeat observations in 30 minutes",
-        "The patient looks unwell but the unit is busy.",
-        "The patient deteriorates. This was septic shock until proved otherwise.",
+        "Repeat observations in 30 minutes",
+        "Her BP drops again before the next set of observations.",
       ),
     ],
   },
   {
     id: "acute_asthma",
-    title: "Acute Severe Asthma",
+    title: "Breathless and exhausted",
     locationId: "ed_resus",
     category: "emergency",
     vignette:
@@ -280,25 +266,22 @@ export const encounters: Encounter[] = [
     investigations: ["VBG pH 7.31", "CO2 6.1", "K 3.3", "CXR no pneumothorax"],
     choices: [
       clinicalChoices.good(
-        "High-flow oxygen, back-to-back nebs, steroids, IV magnesium, anaesthetics/ICU",
-        "Recognise life-threatening features and prepare for ventilatory failure.",
-        "The escalation is timely. Nobody says 'just asthma' again.",
+        "Start emergency asthma treatment and call ICU",
+        "Anaesthetics arrive while the patient is still breathing spontaneously.",
       ),
       clinicalChoices.partial(
-        "Nebulisers and steroids, review after the next bleep",
-        "Initial treatment is right but review and escalation are too casual.",
+        "Give nebs and steroids, then review after the next call",
         "They improve a little, but you nearly miss exhaustion.",
       ),
       clinicalChoices.unsafe(
-        "Controlled oxygen because you are worried about CO2 retention",
-        "Apply COPD logic to asthma.",
+        "Start controlled oxygen pending a repeat gas",
         "This is the wrong physiology. The sats fall and resus gets very loud.",
       ),
     ],
   },
   {
     id: "copd_hypercapnia",
-    title: "COPD With Hypercapnia",
+    title: "Drowsy on oxygen",
     locationId: "respiratory",
     category: "urgent",
     vignette:
@@ -314,25 +297,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Titrate oxygen to target sats, bronchodilators, steroids/antibiotics, start NIV pathway",
-        "Correct oxygen strategy and treat acidotic hypercapnic respiratory failure.",
+        "Adjust oxygen and start the NIV pathway",
         "Respiratory nurse finds the NIV mask and you earn a quiet victory.",
       ),
       clinicalChoices.partial(
-        "Start treatment but leave oxygen at 15L until respiratory arrives",
-        "You treat the exacerbation but worsen hypercapnia.",
+        "Continue high-flow oxygen pending respiratory review",
         "The patient remains drowsy and needs more rescue work.",
       ),
       clinicalChoices.unsafe(
-        "Give sedative for agitation before ABG review",
-        "Treat agitation before recognising ventilatory failure.",
+        "Treat the agitation before repeating the gas",
         "The CO2 climbs. This is a Datix-shaped decision.",
       ),
     ],
   },
   {
     id: "nstemi",
-    title: "NSTEMI With Risk Stratification",
+    title: "Central chest pressure",
     locationId: "cardiology",
     category: "urgent",
     vignette:
@@ -347,25 +327,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Treat ACS, assess bleeding risk, dual antiplatelet/anticoagulation per protocol, discuss cardiology",
-        "Risk stratify, treat pain, and arrange early invasive strategy.",
+        "Start the ACS pathway and discuss with cardiology",
         "Cardiology accepts with only moderate ritual resistance.",
       ),
       clinicalChoices.partial(
-        "Repeat troponin in six hours before treating",
-        "You seek certainty but ignore dynamic ischaemia.",
+        "Repeat the troponin in six hours",
         "The diagnosis was already clinically strong.",
       ),
       clinicalChoices.unsafe(
-        "Reassure because the first ECG has no ST elevation",
-        "No STEMI does not mean no problem.",
+        "Arrange outpatient follow-up based on the first ECG",
         "The pain worsens and your reputation takes the lift down.",
       ),
     ],
   },
   {
     id: "broad_complex_tachy",
-    title: "Broad Complex Tachycardia",
+    title: "Broad complexes on telemetry",
     locationId: "cardiology",
     category: "emergency",
     vignette:
@@ -380,25 +357,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Treat as unstable VT: call help, synchronised DC cardioversion, ALS approach",
-        "Instability decides urgency; do not admire the ECG for too long.",
+        "Call the arrest team for synchronised cardioversion",
         "The rhythm breaks. Someone writes the time on a paper towel.",
       ),
       clinicalChoices.partial(
-        "Amiodarone infusion while arranging senior review",
-        "Drug therapy alone is too slow for unstable tachycardia.",
+        "Start amiodarone while arranging senior review",
         "You are rescued by escalation, but it was getting close.",
       ),
       clinicalChoices.unsafe(
-        "Try carotid sinus massage and wait",
-        "Assume SVT despite broad complexes and shock.",
+        "Try a vagal manoeuvre and repeat the ECG",
         "The blood pressure disappears from the machine and from your evening.",
       ),
     ],
   },
   {
     id: "delirium",
-    title: "Delirium And Wandering",
+    title: "Trying to leave the ward",
     locationId: "elderly",
     category: "ambiguous",
     vignette:
@@ -414,25 +388,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Assess delirium triggers, pain, infection, electrolytes, capacity, falls injury, de-escalate",
-        "Treat cause and risk, not just behaviour.",
-        "The ward feels safer and nobody has to wrestle with a clipboard.",
+        "Assess confusion, immediate risks and capacity",
+        "The nurse gets her settled back in the bay.",
       ),
       clinicalChoices.partial(
-        "Prescribe low-dose antipsychotic and ask for urine culture",
-        "May be needed for severe distress, but you under-address causes.",
+        "Treat the agitation and send a urine culture",
         "The immediate noise drops, the underlying problem remains.",
       ),
       clinicalChoices.unsafe(
-        "Discharge because she is mobile and wants to go",
-        "Ignore capacity, delirium, infection, and injury risk.",
+        "Arrange transport home at her request",
         "This becomes the sort of story told at governance meetings.",
       ),
     ],
   },
   {
     id: "ugi_bleed",
-    title: "Upper GI Bleed",
+    title: "Melaena and dizziness",
     locationId: "surgical",
     category: "emergency",
     vignette:
@@ -448,25 +419,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Resuscitate, two large cannulas, bloods/crossmatch, reverse anticoagulation, urgent endoscopy/ITU discussion",
-        "Treat haemorrhagic shock and coordinate definitive care.",
+        "Resuscitate and arrange emergency endoscopy",
         "The right people arrive. The missing drug chart reappears, smugly.",
       ),
       clinicalChoices.partial(
-        "Start PPI and request routine endoscopy",
-        "You treat the ulcer idea but not the shock.",
+        "Start a PPI and request routine endoscopy",
         "The physiology remains insulted.",
       ),
       clinicalChoices.unsafe(
-        "Prescribe oral iron and review morning Hb",
-        "This is not anaemia clinic.",
+        "Start iron and repeat the blood count in the morning",
         "The patient collapses before morning.",
       ),
     ],
   },
   {
     id: "dka",
-    title: "DKA At 03:10",
+    title: "Vomiting and abdominal pain",
     locationId: "mau",
     category: "urgent",
     vignette:
@@ -482,25 +450,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Start DKA protocol: fluids, fixed-rate insulin, potassium strategy, trigger search, close monitoring",
-        "Protocolised care, but with registrar-level attention to potassium and cause.",
+        "Start the DKA pathway with close monitoring",
         "The SHO visibly relaxes when you explain the potassium plan.",
       ),
       clinicalChoices.partial(
-        "Give stat insulin and antiemetic, repeat gas later",
-        "A single dose is not DKA management.",
+        "Give a single dose of insulin and repeat the gas later",
         "The numbers improve briefly, then the problem returns.",
       ),
       clinicalChoices.unsafe(
-        "Delay insulin because potassium is high",
-        "High serum K in DKA does not mean total body potassium is safe.",
+        "Wait for the potassium to fall before starting insulin",
         "The acidosis worsens and the nurse asks the question in a tone.",
       ),
     ],
   },
   {
     id: "aki_hyperkalaemia",
-    title: "AKI With Hyperkalaemia",
+    title: "Potassium 7.1",
     locationId: "elderly",
     category: "emergency",
     vignette:
@@ -516,25 +481,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "IV calcium, shift K, stop culprits, fluids if appropriate, monitor ECG, renal advice",
-        "Stabilise myocardium first, then lower potassium and address AKI.",
+        "Start emergency hyperkalaemia treatment with ECG monitoring",
         "The ECG becomes less terrifying. Renal answers on the second call.",
       ),
       clinicalChoices.partial(
-        "Give insulin/dextrose and repeat U&Es",
-        "You lower potassium but miss immediate membrane stabilisation.",
+        "Give insulin and dextrose, then repeat bloods",
         "Better, but the ECG was asking politely to be taken seriously.",
       ),
       clinicalChoices.unsafe(
-        "Treat as haemolysed sample and leave for day team",
-        "Repeat confirms it, ECG confirms it, night confirms consequences.",
+        "Request a fresh sample with the morning bloods",
         "The monitor alarm makes the teaching point.",
       ),
     ],
   },
   {
     id: "stroke_mimic",
-    title: "Stroke Mimic Or Thrombolysis Dilemma",
+    title: "New weakness and speech difficulty",
     locationId: "ed_resus",
     category: "urgent",
     vignette:
@@ -550,25 +512,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Correct hypoglycaemia, establish last-known-well, NIHSS, stroke call, discuss thrombolysis/thrombectomy eligibility",
-        "You separate mimic correction from true stroke pathway.",
+        "Correct glucose and involve the stroke team now",
         "The deficit partly improves after glucose, and stroke team stays engaged.",
       ),
       clinicalChoices.partial(
-        "Send for CT and wait for formal report before any bedside correction",
-        "Imaging matters, but glucose was immediately fixable.",
+        "Arrange CT and wait for the formal report",
         "You lose time on a reversible contributor.",
       ),
       clinicalChoices.unsafe(
-        "Thrombolyse immediately without glucose or timing clarification",
-        "Urgency cannot skip exclusions.",
+        "Proceed to thrombolysis on the current history",
         "The room becomes very quiet for the wrong reason.",
       ),
     ],
   },
   {
     id: "pe_risk",
-    title: "PE Risk Stratification",
+    title: "Breathless after surgery",
     locationId: "respiratory",
     category: "urgent",
     vignette:
@@ -583,25 +542,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Assess PE probability, oxygen, anticoagulate if safe, CTPA request with clear justification",
-        "You use probability and physiology, not a reflex D-dimer.",
+        "Assess for PE and arrange urgent imaging",
         "Radiology says yes without making you read the entire Wells score aloud.",
       ),
       clinicalChoices.partial(
-        "Request D-dimer and await result",
-        "The context makes the test low value.",
+        "Request a D-dimer before arranging imaging",
         "It comes back positive, achieving very little except lost time.",
       ),
       clinicalChoices.unsafe(
-        "Reassure as panic attack after normal CXR",
-        "Normal CXR does not rule out PE.",
+        "Treat anxiety and reassess after a rest",
         "The patient deteriorates on the ward.",
       ),
     ],
   },
   {
     id: "end_of_life",
-    title: "Escalation And End-Of-Life Decision",
+    title: "A call from the family",
     locationId: "elderly",
     category: "urgent",
     vignette:
@@ -617,29 +573,26 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Assess reversibility, capacity/best interests, discuss ceilings, symptom control, document DNACPR/TEP clearly",
-        "You avoid both therapeutic nihilism and burdensome escalation.",
+        "Review wishes, agree a ceiling and document it",
         "It is hard, humane work. The ward has a clear plan.",
       ),
       clinicalChoices.partial(
-        "Continue antibiotics and fluids without escalation decision",
-        "Treatment continues but uncertainty is handed to everyone else.",
+        "Continue antibiotics and fluids until the morning round",
         "The night gets longer because the plan is incomplete.",
       ),
       clinicalChoices.unsafe(
-        "Call arrest team for CPR if they deteriorate without discussion",
-        "Escalation without benefit can be harmful.",
+        "Keep the existing resuscitation plan overnight",
         "The family and team are left with avoidable distress.",
       ),
     ],
   },
   {
     id: "icu_referral",
-    title: "ICU Referral At The Door",
+    title: "Calling ICU",
     locationId: "icu",
     category: "urgent",
     vignette:
-      "You arrive on ICU with a septic patient in mind. The registrar asks for the story, the trajectory, and what you are actually asking for.",
+      "The ICU registrar answers. “Tell me what’s changed since you last saw them.”",
     observations:
       "Current patient: HR 122, BP 92/48 after 1L crystalloid, lactate 4.1 from 5.2, oxygen 6L, urine output poor.",
     examination:
@@ -654,10 +607,7 @@ export const encounters: Encounter[] = [
     choices: [
       {
         id: "best",
-        label:
-          "Present a concise referral: diagnosis, physiology, response, ceiling, and specific ask",
-        detail:
-          "You ask for ICU review for vasopressors/HDU-level monitoring while clarifying escalation with family/consultant.",
+        label: "Give the observations, response so far and reason for calling",
         feedback:
           "The ICU registrar accepts the referral and gives useful advice rather than a sigh.",
         resolves: true,
@@ -674,8 +624,7 @@ export const encounters: Encounter[] = [
       },
       {
         id: "partial",
-        label: "Say 'they are sick, can you come and see them?'",
-        detail: "True, but thin. ICU has to reconstruct the clinical question.",
+        label: "Ask for an immediate bedside review",
         feedback:
           "They come, but you lose time rebuilding the referral from scratch.",
         resolves: true,
@@ -690,8 +639,7 @@ export const encounters: Encounter[] = [
       },
       {
         id: "unsafe",
-        label: "Avoid calling because the BP improved once",
-        detail: "You interpret transient improvement as stability.",
+        label: "Repeat the BP before deciding whether to call",
         feedback:
           "The patient deteriorates later with a much less controlled referral.",
         unsafe: true,
@@ -709,11 +657,11 @@ export const encounters: Encounter[] = [
   },
   {
     id: "radiology_gatekeeping",
-    title: "Radiology Gatekeeping",
+    title: "CT request returned",
     locationId: "radiology",
     category: "routine",
     vignette:
-      "You reach radiology to negotiate a CTPA. The request says 'SOB ?PE'. The radiographer has already hovered over reject.",
+      "The radiographer hands back the request. All it says is “SOB ?PE”.",
     observations:
       "Patient is tachycardic, hypoxic, post-op, with unilateral calf swelling and no alternative on CXR.",
     examination:
@@ -727,9 +675,7 @@ export const encounters: Encounter[] = [
     choices: [
       {
         id: "best",
-        label:
-          "Rewrite the request with pre-test probability, renal function, anticoagulation plan, and urgency",
-        detail: "You make the clinical question impossible to miss.",
+        label: "Send the clinical findings and urgency to radiology",
         feedback:
           "The scan is accepted. Radiology rewards a request that contains medicine.",
         resolves: true,
@@ -744,8 +690,7 @@ export const encounters: Encounter[] = [
       },
       {
         id: "partial",
-        label: "Phone and say the consultant wants it",
-        detail: "Sometimes effective, rarely beautiful.",
+        label: "Ask the consultant to endorse the request",
         feedback: "It works after friction, but trust capital is spent.",
         resolves: true,
         consequence: {
@@ -758,8 +703,7 @@ export const encounters: Encounter[] = [
       },
       {
         id: "unsafe",
-        label: "Abandon imaging because the first request was rejected",
-        detail: "A rejected form is not a changed probability.",
+        label: "Leave the request for the day list",
         feedback: "The diagnostic delay follows you into handover.",
         unsafe: true,
         resolves: true,
@@ -775,7 +719,7 @@ export const encounters: Encounter[] = [
   },
   {
     id: "pharmacy_hatch",
-    title: "On-Call Pharmacy Puzzle",
+    title: "Parkinson’s medication due",
     locationId: "pharmacy",
     category: "routine",
     vignette:
@@ -792,9 +736,7 @@ export const encounters: Encounter[] = [
     choices: [
       {
         id: "best",
-        label:
-          "Call on-call pharmacy with exact drug, dose, timing, indication, and ward stock checks",
-        detail: "You make it easy for pharmacy to solve the right problem.",
+        label: "Call the duty pharmacist with the prescription and stock check",
         feedback: "The pharmacist appears by phone like a benevolent protocol.",
         resolves: true,
         consequence: {
@@ -808,16 +750,14 @@ export const encounters: Encounter[] = [
       },
       {
         id: "partial",
-        label: "Ask the FY1 to keep looking while you move on",
-        detail: "Delegation helps but lacks a plan.",
+        label: "Ask the FY1 to try the neighbouring wards",
         feedback: "The dose is found late and everyone is slightly cross.",
         resolves: true,
         consequence: { time: 5, reputation: -1, patientSafety: -2, score: 5 },
       },
       {
         id: "unsafe",
-        label: "Leave it until morning because it is not an emergency drug",
-        detail: "Time-critical medicines are not optional flavour text.",
+        label: "Order the medication for the morning delivery",
         feedback: "The patient stiffens and the ward has an avoidable problem.",
         unsafe: true,
         resolves: true,
@@ -833,11 +773,11 @@ export const encounters: Encounter[] = [
   },
   {
     id: "mess_break_decision",
-    title: "Doctors' Mess: Recovery Or Trap",
+    title: "Five minutes in the mess",
     locationId: "mess",
     category: "absurd",
     vignette:
-      "You enter the mess. There is one edible biscuit, the kettle is questionable, and the sofa has the posture of a legal warning.",
+      "The FY1 has put the kettle on. “Have you actually sat down yet?”",
     observations:
       "You have active bleeps, falling focus, and the dangerous belief that nine minutes will fix everything.",
     examination:
@@ -851,10 +791,7 @@ export const encounters: Encounter[] = [
     choices: [
       {
         id: "best",
-        label:
-          "Take a short deliberate reset and review the bleep queue before leaving",
-        detail:
-          "A controlled pause improves cognition without pretending the hospital stopped.",
+        label: "Take a short break and check the bleep list",
         feedback: "You return with enough focus to make fewer heroic errors.",
         resolves: true,
         consequence: {
@@ -868,8 +805,7 @@ export const encounters: Encounter[] = [
       },
       {
         id: "partial",
-        label: "Drink coffee while scrolling the list with one eye",
-        detail: "Better than nothing, but not exactly rest.",
+        label: "Read the handover list over coffee",
         feedback:
           "The caffeine helps; the existential renewal does not arrive.",
         resolves: true,
@@ -877,8 +813,7 @@ export const encounters: Encounter[] = [
       },
       {
         id: "unsafe",
-        label: "Sit down properly and ignore the bleep for a bit",
-        detail: "A tempting option. The game knows.",
+        label: "Take a longer break before checking messages",
         feedback: "A serious bleep matures quietly in the background.",
         unsafe: true,
         resolves: true,
@@ -896,11 +831,11 @@ export const encounters: Encounter[] = [
   },
   {
     id: "corridor_bird",
-    title: "Main Corridor Systems Failure",
+    title: "Pigeon by the lifts",
     locationId: "corridor",
     category: "absurd",
     vignette:
-      "The main corridor contains a wet floor sign, a queue of beds, and a winged administrative incident heading towards cardiology.",
+      "A pigeon is walking towards cardiology. Two porters are waiting to get a bed past it.",
     observations:
       "No patients are immediately harmed, but flow through the hospital is slowing and everyone is asking you why.",
     examination:
@@ -914,10 +849,7 @@ export const encounters: Encounter[] = [
     choices: [
       {
         id: "best",
-        label:
-          "Coordinate porter, estates, and nurse-in-charge; keep clinical route open",
-        detail:
-          "You do not personally chase the bird, but you stop the hospital flow from clotting.",
+        label: "Ask portering to clear a route and call estates",
         feedback:
           "The corridor becomes passable. The bird is contained without needing a medical clerking.",
         resolves: true,
@@ -931,16 +863,14 @@ export const encounters: Encounter[] = [
       },
       {
         id: "partial",
-        label: "Step around it and hope estates appear",
-        detail: "A classic NHS holding pattern.",
+        label: "Carry on to the ward and leave the doors open",
         feedback: "Nothing burns down, but the delay spreads.",
         resolves: true,
         consequence: { time: 5, focus: -3, reputation: -1, chaosSurvived: 1 },
       },
       {
         id: "unsafe",
-        label: "Personally pursue the bird down the corridor",
-        detail: "Technically decisive, clinically questionable.",
+        label: "Try to catch it yourself",
         feedback: "You gain a story and lose control of the bleep queue.",
         unsafe: true,
         resolves: true,
@@ -957,7 +887,7 @@ export const encounters: Encounter[] = [
   },
   {
     id: "lift_failure",
-    title: "Lift Lobby Delay",
+    title: "No room in the lift",
     locationId: "lifts",
     category: "routine",
     vignette:
@@ -974,9 +904,7 @@ export const encounters: Encounter[] = [
     choices: [
       {
         id: "best",
-        label:
-          "Use the service stairs with porter help and update the ward ETA",
-        detail: "You solve route and communication together.",
+        label: "Take the service stairs and phone the ward",
         feedback:
           "You arrive faster and the ward stops re-bleeping every two minutes.",
         resolves: true,
@@ -990,16 +918,14 @@ export const encounters: Encounter[] = [
       },
       {
         id: "partial",
-        label: "Wait for the lift while answering bleeps",
-        detail: "Efficient-looking stasis.",
+        label: "Answer bleeps while waiting for the next lift",
         feedback: "You clear admin but lose clinical time.",
         resolves: true,
         consequence: { time: 10, focus: -4, reputation: 1, score: 5 },
       },
       {
         id: "unsafe",
-        label: "Say you are on your way and do not update anyone",
-        detail: "The ward assumes imminent arrival. Physics disagrees.",
+        label: "Try the lifts at the far end of the corridor",
         feedback: "The patient is sicker when you arrive.",
         unsafe: true,
         resolves: true,
@@ -1009,7 +935,7 @@ export const encounters: Encounter[] = [
   },
   {
     id: "estates_leak",
-    title: "Estates Trouble Zone",
+    title: "Water in the clean utility",
     locationId: "estates",
     category: "absurd",
     vignette:
@@ -1027,11 +953,8 @@ export const encounters: Encounter[] = [
     choices: [
       {
         id: "best",
-        label:
-          "Escalate to site, move essential stock, and mark the area unsafe",
-        detail: "You protect patient care without pretending to be estates.",
-        feedback:
-          "The ward keeps functioning and nobody tests mains electricity with optimism.",
+        label: "Close the room, move supplies and call site",
+        feedback: "Estates isolate the supply. The stock is dry.",
         resolves: true,
         consequence: {
           time: 7,
@@ -1044,8 +967,7 @@ export const encounters: Encounter[] = [
       },
       {
         id: "partial",
-        label: "Put in another estates call and carry on",
-        detail: "Reasonable, but a bit too passive for the risk.",
+        label: "Log a second job with estates",
         feedback:
           "The problem remains contained, mostly because the nurse is excellent.",
         resolves: true,
@@ -1058,9 +980,7 @@ export const encounters: Encounter[] = [
       },
       {
         id: "unsafe",
-        label: "Ignore it because nobody is currently peri-arrest",
-        detail:
-          "Not all safety problems announce themselves in sinus tachycardia.",
+        label: "Ask the ward to monitor the leak overnight",
         feedback:
           "The ward loses access to essential kit at exactly the wrong moment.",
         unsafe: true,
@@ -1071,7 +991,7 @@ export const encounters: Encounter[] = [
   },
   {
     id: "neutropenic_sepsis",
-    title: "Neutropenic Sepsis",
+    title: "Fever after chemotherapy",
     locationId: "mau",
     category: "emergency",
     vignette:
@@ -1088,29 +1008,26 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "ABCDE, cultures, immediate anti-pseudomonal antibiotics, fluids, oncology/microbiology advice",
-        "Treat as time-critical sepsis with immunosuppression.",
+        "Start the emergency oncology pathway",
         "Antibiotics are in before the clock has time to become a governance slide.",
       ),
       clinicalChoices.partial(
-        "Wait for the full blood count confirmation before antibiotics",
-        "You recognise the issue but let a lab result slow time-critical treatment.",
+        "Wait for the neutrophil count before treatment",
         "The neutrophil count confirms what the history already told you.",
       ),
       clinicalChoices.unsafe(
-        "Discharge with oral antibiotics because the chest is clear",
-        "Clear chest does not make neutropenic sepsis safe.",
+        "Arrange oral antibiotics and outpatient review",
         "The patient returns much sicker.",
       ),
     ],
   },
   {
     id: "hyponatraemia_seizure",
-    title: "Symptomatic Hyponatraemia",
+    title: "Seizure after vomiting",
     locationId: "ed_resus",
     category: "emergency",
     vignette:
-      "A patient admitted after vomiting has a brief seizure. The sodium result appears on screen at exactly the wrong moment.",
+      "A patient admitted with vomiting has just had a seizure. The lab rings with the sodium result.",
     observations: "Post-ictal, HR 102, BP 138/82, SpO2 97%, Na 112.",
     examination: "No focal neurology after recovery, dry mucosa, no meningism.",
     investigations: [
@@ -1121,25 +1038,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Treat severe symptomatic hyponatraemia with cautious hypertonic saline bolus and senior input",
-        "Address seizures while avoiding overcorrection.",
+        "Arrange monitored sodium correction with senior support",
         "The sodium correction is controlled rather than theatrical.",
       ),
       clinicalChoices.partial(
-        "Fluid restrict and repeat sodium in six hours",
-        "This may be relevant later, but seizures make it too passive now.",
+        "Restrict fluids and recheck sodium in six hours",
         "The patient remains at risk while the plan waits.",
       ),
       clinicalChoices.unsafe(
-        "Give large volumes of normal saline without a correction plan",
-        "You risk uncontrolled correction and miss the acute symptom target.",
+        "Continue IV saline and review on the ward round",
         "The sodium trajectory becomes the new emergency.",
       ),
     ],
   },
   {
     id: "meningitis",
-    title: "Possible Meningitis",
+    title: "Fever and photophobia",
     locationId: "ed_resus",
     category: "urgent",
     vignette:
@@ -1150,29 +1064,26 @@ export const encounters: Encounter[] = [
     investigations: ["WCC 19", "CRP 180", "Glucose normal", "Coag normal"],
     choices: [
       clinicalChoices.good(
-        "Give empirical IV antibiotics promptly, assess LP safety, senior/ID input, fluids and sepsis care",
-        "Treatment is not delayed by imaging debate.",
+        "Start empirical antibiotics and assess LP safety",
         "The antibiotics go in while the CT argument loses its oxygen.",
       ),
       clinicalChoices.partial(
-        "Wait for CT before antibiotics",
-        "Imaging may be needed, but treatment delay is risky.",
+        "Arrange CT before giving antibiotics",
         "You lose time to a scanner that was never the first treatment.",
       ),
       clinicalChoices.unsafe(
-        "Treat as migraine because there is no rash",
-        "Absence of rash does not rule out meningitis.",
+        "Treat as migraine and repeat observations",
         "The GCS falls and the room changes temperature.",
       ),
     ],
   },
   {
     id: "adrenal_crisis",
-    title: "Adrenal Crisis",
+    title: "Low BP on long-term steroids",
     locationId: "mau",
     category: "ambiguous",
     vignette:
-      "A patient on long-term steroids has vomiting, abdominal pain, and blood pressure that refuses to be impressed by optimism.",
+      "A patient on long-term steroids has abdominal pain and vomiting. Their BP is still low after fluids.",
     observations: "HR 116, BP 84/48, T 37.6, glucose 3.4, Na 126, K 5.8.",
     examination:
       "Dehydrated, diffuse abdominal tenderness, no peritonism, steroid card in wallet.",
@@ -1185,25 +1096,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Give IV hydrocortisone immediately, fluids, glucose, treat trigger, endocrine advice",
-        "You do not wait for cortisol before treating crisis.",
+        "Start emergency steroid replacement and fluids",
         "The blood pressure finally starts negotiating.",
       ),
       clinicalChoices.partial(
-        "Send cortisol and ACTH before deciding",
-        "Useful tubes, wrong tempo.",
+        "Wait for cortisol and ACTH results",
         "The diagnosis becomes clearer while the patient remains shocked.",
       ),
       clinicalChoices.unsafe(
-        "Focus on hyperkalaemia only and miss steroid dependence",
-        "The electrolyte pattern is a clue, not the whole problem.",
+        "Treat the potassium and reassess the BP",
         "The shock persists despite your narrow fix.",
       ),
     ],
   },
   {
     id: "acute_liver_failure",
-    title: "Acute Liver Failure",
+    title: "Jaundice and new drowsiness",
     locationId: "surgical",
     category: "urgent",
     vignette:
@@ -1220,29 +1128,26 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Start NAC, correct glucose, discuss liver unit early, monitor encephalopathy/coagulation",
-        "You recognise liver failure as a transfer-level problem.",
+        "Start treatment and contact the liver unit",
         "The liver unit call happens before the patient is too sick to travel.",
       ),
       clinicalChoices.partial(
-        "Repeat LFTs in four hours and ask surgeons to review",
-        "You know it is abnormal but under-escalate the syndrome.",
+        "Repeat bloods in four hours with surgical review",
         "The INR climbs while ownership becomes theatre.",
       ),
       clinicalChoices.unsafe(
-        "Prescribe vitamin K and leave for morning gastro review",
-        "This misses acute liver failure and time-critical transfer.",
+        "Give vitamin K and request morning gastro review",
         "The patient deteriorates into a much narrower set of options.",
       ),
     ],
   },
   {
     id: "consultant_grilling",
-    title: "Consultant Grilling At Handover",
+    title: "Morning handover",
     locationId: "mau",
     category: "urgent",
     vignette:
-      "You have made it to morning handover. The consultant arrives with coffee, eye contact, and a list of apparently casual questions about the night.",
+      "The day registrar takes the bleep. The consultant looks up. “Who do I need to see first?”",
     observations:
       "Open tasks, ward acuity, oversight, handover quality, and every decision you made at 03:00 are now clinically relevant.",
     examination:
@@ -1257,10 +1162,7 @@ export const encounters: Encounter[] = [
     choices: [
       {
         id: "best",
-        label:
-          "Give a structured handover: sickest patients, unresolved risks, escalation ceilings, and jobs already delegated",
-        detail:
-          "You lead with risk, uncertainty, and what needs active ownership from the day team.",
+        label: "Start with sick patients and outstanding decisions",
         feedback:
           "The consultant asks one follow-up, then nods. You have not escaped medicine, but you have survived the handover.",
         resolves: true,
@@ -1273,10 +1175,7 @@ export const encounters: Encounter[] = [
       },
       {
         id: "partial",
-        label:
-          "List every patient chronologically and hope the important bits sound important",
-        detail:
-          "Complete-ish, but it buries the deteriorating patients among printer issues and normal troponins.",
+        label: "Go through admissions in time order",
         feedback:
           "The consultant rescues the structure. You survive, but the day team inherit fog.",
         resolves: true,
@@ -1289,9 +1188,7 @@ export const encounters: Encounter[] = [
       },
       {
         id: "unsafe",
-        label:
-          "Say 'nothing major overnight' because technically everyone is currently alive",
-        detail: "A bold strategy in front of someone who has read the bloods.",
+        label: "Report the overnight emergencies only",
         feedback:
           "The consultant opens the results page. The handover becomes educational.",
         unsafe: true,
@@ -1308,7 +1205,7 @@ export const encounters: Encounter[] = [
   },
   {
     id: "posterior_stemi",
-    title: "Anterior ST Depression With A Hidden Diagnosis",
+    title: "Persistent pain and ST depression",
     locationId: "cardiology",
     category: "emergency",
     vignette:
@@ -1324,25 +1221,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Recognise posterior STEMI equivalent, activate PPCI pathway immediately",
-        "ST depression V1–V3 with dominant R waves and upright T waves represents posterior ST elevation. This is a STEMI equivalent requiring immediate reperfusion, not NSTEMI management.",
+        "Activate the emergency PCI pathway",
         "The cath lab team are surprised by the call, then grateful. Reperfusion time is preserved.",
       ),
       clinicalChoices.partial(
-        "Treat as high-risk NSTEMI: dual antiplatelet, anticoagulation, early invasive strategy within 24 hours",
-        "Correct treatment for NSTEMI, but this is a STEMI equivalent. An early invasive strategy delays reperfusion by hours compared to PPCI activation now.",
+        "Arrange early angiography via the NSTEMI pathway",
         "The patient waits for a morning list. The posterior territory sustains avoidable injury.",
       ),
       clinicalChoices.unsafe(
-        "Start GTN infusion for ongoing pain and await second troponin before escalating",
-        "The ST changes are attributed to an anterior territory problem. The troponin trajectory will confirm things — eventually.",
+        "Treat pain and wait for the second troponin",
         "The posterior MI evolves without reperfusion. The second troponin is unambiguous but too late to change the outcome.",
       ),
     ],
   },
   {
     id: "wernicke_thiamine",
-    title: "Hypoglycaemia In The Alcohol Withdrawal Patient",
+    title: "Low glucose during alcohol withdrawal",
     locationId: "mau",
     category: "urgent",
     vignette:
@@ -1360,10 +1254,7 @@ export const encounters: Encounter[] = [
     choices: [
       {
         id: "best",
-        label:
-          "Go and review: give IV thiamine before glucose, assess for full Wernicke's triad",
-        detail:
-          "Glucose before thiamine in a thiamine-deficient patient can precipitate acute Wernicke's encephalopathy. With nystagmus already present you need eyes on this patient to assess the full triad and determine whether MRI and neurology are needed.",
+        label: "Attend for urgent assessment and treatment",
         feedback:
           "You find nystagmus, mild ataxia, and confusion. IV Pabrinex goes in before glucose. The house officer learns something that outlasts the shift.",
         resolves: true,
@@ -1380,10 +1271,7 @@ export const encounters: Encounter[] = [
       },
       {
         id: "partial",
-        label:
-          "Telephone advice: instruct nurse to give IV Pabrinex before glucose, safety-net, phone review",
-        detail:
-          "You correctly prevent the glucose-before-thiamine error from a distance. You save the journey but cannot examine for the full Wernicke's triad or assess severity.",
+        label: "Give telephone advice and arrange a call back",
         feedback:
           "The glucose corrects after thiamine. Later it becomes clear the ophthalmoplegic component was more pronounced than the nurse conveyed. A second call is needed for neurology and MRI.",
         resolves: true,
@@ -1399,10 +1287,7 @@ export const encounters: Encounter[] = [
       },
       {
         id: "unsafe",
-        label:
-          "Advise IV glucose immediately for the hypoglycaemia, call again if not improved",
-        detail:
-          "You address the low BM without accounting for thiamine deficiency in a malnourished patient with clear alcohol dependence.",
+        label: "Address the glucose and review if symptoms persist",
         feedback:
           "Glucose goes in before thiamine. The acute confusion deepens. Wernicke's encephalopathy is later documented as an iatrogenic complication.",
         unsafe: true,
@@ -1423,7 +1308,7 @@ export const encounters: Encounter[] = [
   },
   {
     id: "ttp_thrombotic",
-    title: "Thrombocytopenia With Haemolysis And Confusion",
+    title: "Confusion and low platelets",
     locationId: "mau",
     category: "urgent",
     vignette:
@@ -1444,25 +1329,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Treat as TTP: escalate haematology urgently, arrange plasma exchange, withhold platelet transfusion",
-        "The combination of microangiopathic haemolytic anaemia, thrombocytopenia, AKI, fever, and neurological features makes TTP the working diagnosis. Platelet transfusion can worsen microvascular thrombosis. Normal coagulation differentiates from DIC. Plasma exchange cannot wait for ADAMTS13.",
+        "Call haematology about possible TTP",
         "Haematology answers the second call. Plasma exchange starts overnight. The platelet transfusion that was ordered is intercepted in time.",
       ),
       clinicalChoices.partial(
-        "Treat as sepsis with DIC: broad-spectrum antibiotics, FFP, haematology referral for morning",
-        "Sepsis-triggered DIC is a reasonable differential, but DIC typically causes coagulopathy and TTP-specific treatment cannot safely wait until morning when neurological features are present.",
+        "Treat for sepsis with DIC pending specialist review",
         "The FFP does not change the platelet count. Morning haematology identifies TTP on the film and plasma exchange is arranged urgently, delayed by hours.",
       ),
       clinicalChoices.unsafe(
-        "Transfuse two units of platelets for the severe thrombocytopenia and observe",
-        "Standard response to a platelet count of 18 with petechiae. The film schistocyte report is in the system but has not been connected to a diagnosis.",
-        "The platelet count does not rise. The confusion worsens. Haematology are displeased in a way that is both educational and lasting.",
+        "Arrange a platelet transfusion and observe",
+        "The platelet count hasn’t risen. The patient is more confused.",
       ),
     ],
   },
   {
     id: "lithium_toxicity",
-    title: "Coarse Tremor And Confusion In A Long-Term Lithium Patient",
+    title: "Coarse tremor and confusion",
     locationId: "elderly",
     category: "urgent",
     vignette:
@@ -1479,25 +1361,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Stop lithium and thiazide, IV 0.9% saline to restore renal clearance, toxicology for dialysis threshold",
-        "Thiazide diuretics reduce renal lithium clearance and cause sodium depletion, driving cellular lithium uptake. Rehydration with 0.9% saline restores renal clearance. Forced diuresis and fluid restriction both worsen toxicity. Toxicology input is needed at level 2.4 with neurological features.",
-        "Lithium level begins to fall with rehydration alone. Toxicology advises against dialysis at current level but sets a threshold. The thiazide becomes a GP education opportunity.",
+        "Stop the implicated medicines and speak to toxicology",
+        "Lithium level begins to fall with rehydration alone. Toxicology advises against dialysis at current level but sets a threshold. The GP is updated.",
       ),
       clinicalChoices.partial(
-        "Reduce lithium dose by half, give IV fluids, repeat level in the morning",
-        "Dose reduction is logical but insufficient for a level of 2.4 with neurological features. Active treatment and toxicology advice are needed tonight, not dose adjustment with a morning plan.",
+        "Reduce the lithium and repeat levels in the morning",
         "The tremor persists. Creatinine rises overnight. The level is not rechecked until 08:00.",
       ),
       clinicalChoices.unsafe(
-        "Restrict fluids for the hypernatraemia and refer to endocrine for possible SIADH",
-        "The hypernatraemia here reflects dehydration compounding lithium retention, not SIADH. Fluid restriction further reduces renal lithium clearance and worsens toxicity.",
+        "Restrict fluids and request endocrine review",
         "Lithium level rises further on fluid restriction. The confusion deepens. Renal are called for emergency review.",
       ),
     ],
   },
   {
     id: "beta_blocker_overdose",
-    title: "Bradycardic Collapse With An Unreliable History",
+    title: "Collapse with a slow pulse",
     locationId: "ed_resus",
     category: "emergency",
     vignette:
@@ -1515,25 +1394,22 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Treat as beta-blocker toxicity: glucagon, high-dose insulin euglycaemia therapy, calcium, NPIS call, pacing standby",
-        "Standard vasopressors and atropine have limited efficacy in beta-blocker toxicity. High-dose insulin improves myocardial glucose metabolism. Glucagon bypasses beta-receptors. Lipid emulsion if a lipophilic agent is suspected. Call NPIS before things deteriorate further.",
+        "Contact NPIS and start the beta-blocker toxicity pathway",
         "NPIS confirms the approach. The rhythm responds slowly to insulin-dextrose infusion. Pacing is prepared but not required. The toxicologist has encountered this before.",
       ),
       clinicalChoices.partial(
-        "Atropine, IV fluid bolus, and dobutamine while arranging echo and ICU transfer",
-        "A reasonable initial approach to bradycardic shock, but atropine alone rarely reverses beta-blocker toxicity and dobutamine's effect is blunted by receptor antagonism. Specific antidotes are delayed.",
+        "Treat the bradycardia and arrange echo and ICU review",
         "The bradycardia partially responds. ICU escalates to glucagon after calling NPIS themselves, later than optimal.",
       ),
       clinicalChoices.unsafe(
-        "Broad-spectrum antibiotics, noradrenaline infusion, and a septic shock workup pending full history",
-        "The bradycardia, pill packet, and combined lactic acidosis with bradycardia point to a toxidrome rather than sepsis. Noradrenaline has limited benefit without addressing the mechanism and delays the specific treatment.",
+        "Start a septic shock workup while awaiting history",
         "Noradrenaline provides partial pressure support. The toxidrome is identified an hour later by the ICU team.",
       ),
     ],
   },
   {
     id: "phaeochromocytoma_crisis",
-    title: "Hypertensive Crisis With Episodic Symptoms",
+    title: "Episodes of severe hypertension",
     locationId: "mau",
     category: "urgent",
     vignette:
@@ -1551,18 +1427,15 @@ export const encounters: Encounter[] = [
     ],
     choices: [
       clinicalChoices.good(
-        "Suspect phaeochromocytoma: alpha-blockade first, avoid beta-blockers until alpha-blocked, endocrine referral",
-        "The episodic triad of hypertension, sweating, and palpitations with labile BP and stress hyperglycaemia raises phaeochromocytoma. Beta-blockade before adequate alpha-blockade causes unopposed alpha-adrenergic stimulation and can precipitate a worse hypertensive crisis. Phentolamine IV or oral phenoxybenzamine. Send plasma metanephrines.",
+        "Discuss alpha blockade urgently with endocrine",
         "Endocrinology are engaged. Alpha-blockade is started safely. CT abdomen eventually confirms an adrenal mass. Beta-blockade is added afterwards without incident.",
       ),
       clinicalChoices.partial(
-        "IV labetalol infusion for hypertensive crisis, urgent CT for secondary hypertension cause",
-        "Labetalol has combined alpha and beta activity but is predominantly beta in its effect. In phaeochromocytoma, predominantly beta-blocking agents can worsen hypertension through unopposed alpha stimulation. CT is appropriate but treatment sequence matters.",
+        "Start labetalol and arrange urgent imaging",
         "BP rises transiently after labetalol. Endocrinology are called when the adrenal mass is found on CT.",
       ),
       clinicalChoices.unsafe(
-        "IV metoprolol to control the heart rate before addressing blood pressure",
-        "Pure beta-blockade before alpha-blockade in phaeochromocytoma causes unopposed alpha-adrenergic stimulation. It can precipitate a severe hypertensive crisis.",
+        "Control the heart rate first with metoprolol",
         "BP rises to 268 systolic within minutes of metoprolol. The room fills with people very quickly. Phentolamine is located after a tense conversation with pharmacy.",
       ),
     ],
@@ -2237,8 +2110,7 @@ const extraTaskTemplates: TaskTemplate[] = [
   {
     id: "t_bloods_vague",
     locationId: "mau",
-    message:
-      "Handover task: 'review bloods overnight' with no indication and three red exclamation marks.",
+    message: "Handover says ‘check bloods’. Do you know which ones?",
     sender: "Day team list",
     source: "handover",
     claimedUrgency: "unclear",
@@ -2254,8 +2126,7 @@ const extraTaskTemplates: TaskTemplate[] = [
   {
     id: "t_anticoag",
     locationId: "cardiology",
-    message:
-      "Handover task: anticoagulation plan says 'decide later' next to new AF and falling Hb.",
+    message: "New AF and falling Hb. What’s the plan for anticoagulation?",
     sender: "Day team list",
     source: "handover",
     claimedUrgency: "review",

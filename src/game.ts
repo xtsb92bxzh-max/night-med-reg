@@ -1,3 +1,4 @@
+import { wardCall, bleepText } from "./wardCalls";
 import {
   colleagues,
   opening,
@@ -243,7 +244,7 @@ function initialResources(): ResourceItem[] {
   ];
 }
 
-function makeTask(
+export function makeTask(
   template: TaskTemplate,
   state: GameState,
   id = template.id,
@@ -259,7 +260,7 @@ function makeTask(
     id,
     templateId: template.id,
     locationId: template.locationId,
-    message: template.message,
+    message: bleepText(template.id, template.message),
     sender: template.sender,
     source: template.source,
     claimedUrgency: template.claimedUrgency,
@@ -488,7 +489,7 @@ export function initialGameState(seed = 92821): GameState {
     log: [
       {
         minute: 0,
-        text: "21:00 handover complete. You are the medical registrar. The bleep has opinions.",
+        text: "Night handover complete. You have the medical bleep.",
         tone: "neutral",
       },
     ],
@@ -729,7 +730,7 @@ export function handoverDebrief(state: GameState): string[] {
     memory.escalations[0] ??
     memory.clarifiedRisks[0] ??
     memory.resolvedEncounters[0] ??
-    "You kept enough structure in the noise for the day team to start safely.";
+    "No reviews recorded.";
   const unresolved = state.activeTasks.find((task) =>
     ["critical", "high", "medium"].includes(task.trueUrgency),
   );
@@ -750,9 +751,9 @@ export function handoverDebrief(state: GameState): string[] {
     `Strongest handover point: ${strongest}`,
     unresolved
       ? `Unresolved risk: ${unresolved.markedForHandover ? "flagged" : "not clearly flagged"} - ${unresolved.message}`
-      : "Unresolved risk: no live clinical issue dominated the desk at 09:00.",
+      : "No outstanding high or medium risk calls.",
     `Delegation pattern: ${delegation.name} carried ${delegation.recentDelegations} job${delegation.recentDelegations === 1 ? "" : "s"}; trust ${delegation.trust}, fatigue ${delegation.fatigue}.`,
-    `Ward that shaped the night: ${hotWard.name}, with ${state.wardMomentum[hotWard.id].tags.join(", ") || "plain old background pressure"}.`,
+    `Busiest ward — ${hotWard.name}. Acuity ${state.wardAcuity[hotWard.id].level}/100.`,
   ];
 }
 
@@ -1488,16 +1489,22 @@ function findTask(state: GameState, taskId: string): ActiveTask | undefined {
   );
 }
 
-function removeTask(state: GameState, task: ActiveTask): GameState {
+function takeOffStack(state: GameState, task: ActiveTask): GameState {
+  return syncLegacyPagerIds({
+    ...state,
+    activeTasks: state.activeTasks.filter((item) => item.id !== task.id),
+  });
+}
+
+function recordClosure(state: GameState, task: ActiveTask): GameState {
   return removeRememberedUnresolved(
-    syncLegacyPagerIds({
-      ...state,
-      activeTasks: state.activeTasks.filter((item) => item.id !== task.id),
-      activePagerIds: state.activePagerIds.filter((id) => id !== task.id),
-      resolvedPagerIds: [...state.resolvedPagerIds, task.id],
-    }),
+    { ...state, resolvedPagerIds: [...state.resolvedPagerIds, task.id] },
     task,
   );
+}
+
+function removeTask(state: GameState, task: ActiveTask): GameState {
+  return recordClosure(takeOffStack(state, task), task);
 }
 
 export function clarifyCost(task: ActiveTask) {
@@ -1552,13 +1559,9 @@ export function clarifyTask(state: GameState, taskId: string): GameState {
   );
   const revealText =
     nextIntel === 1 ? task.revealAtIntel1 : task.revealAtIntel2;
-  const intelNote =
-    nextIntel === 1
-      ? "Safe to escalate. Delegation will run faster."
-      : "Full picture. Escalation scores higher; delegation at its fastest.";
-  const logMessage = revealText
-    ? `${revealText} (${intelNote})`
-    : `Clarified: ${task.message}. ${intelNote}`;
+  const logMessage =
+    revealText ??
+    `Spoke to ${task.sender}. Risk assessed as ${task.trueUrgency}.`;
   return addLog(syncLegacyPagerIds(next), logMessage, "good");
 }
 
@@ -1695,7 +1698,7 @@ export function escalateTask(state: GameState, taskId: string): GameState {
       ? "early enough to help"
       : timing === "late"
         ? "late, but still useful"
-        : "a bit theatrical";
+        : "too soon to give a clear account";
   return addLog(
     syncLegacyPagerIds(next),
     `Escalated to ${target}: ${task.message}. Timing: ${timingText}.`,
@@ -1715,9 +1718,7 @@ export function encounterEscalated(state: GameState, encounter: Encounter) {
 }
 
 export function markEncounterForHandover(state: GameState): GameState {
-  const encounter = encounters.find(
-    (item) => item.id === state.activeEncounterId,
-  );
+  const encounter = currentEncounter(state);
   if (!encounter || encounterMarked(state, encounter) || state.ended)
     return state;
   const next = remember(
@@ -1737,9 +1738,7 @@ export function markEncounterForHandover(state: GameState): GameState {
 }
 
 export function escalateEncounter(state: GameState): GameState {
-  const encounter = encounters.find(
-    (item) => item.id === state.activeEncounterId,
-  );
+  const encounter = currentEncounter(state);
   if (!encounter || encounterEscalated(state, encounter) || state.ended)
     return state;
   const target = escalationTargetFor({
@@ -1778,46 +1777,54 @@ export function escalateEncounter(state: GameState): GameState {
 export function attendCost(state: GameState, task: ActiveTask) {
   return task.locationId === state.locationId ? 1 : 5;
 }
+// An encounter template may be used on multiple wards. The actual call fixes
+// the location for escalation, oversight, handover and the map.
+export function currentEncounter(state: GameState): Encounter | undefined {
+  const id = state.activeEncounterId;
+  if (!id) return undefined;
+  if (id.startsWith("call:") && state.attendedTask)
+    return wardCall(state.attendedTask);
+  const encounter = encounters.find((e) => e.id === id);
+  return encounter && { ...encounter, locationId: state.locationId };
+}
+
 export function respondToPager(state: GameState, taskId: string): GameState {
   const task = findTask(state, taskId);
-  if (!task || state.ended || state.activeEncounterId) return state;
-  let next = removeTask(
-    resolveBirdTaskStatus(
-      { ...state, locationId: task.locationId },
-      task,
-      "sighted",
-    ),
-    task,
+  if (
+    !task ||
+    task.source === "treat" ||
+    state.ended ||
+    state.activeEncounterId
+  )
+    return state;
+  const cost = attendCost(state, task);
+  const id = task.encounterId ?? "call:" + task.templateId;
+  let next = advanceTime(
+    takeOffStack(resolveBirdTaskStatus(state, task, "sighted"), task),
+    cost,
   );
-  next = advanceTime(next, attendCost(state, task));
-  if (next.ended || next.activeEncounterId) return next;
-  next = refreshOversightAt(next, task.locationId, task.regSense ? 10 : 7);
-  next = alterWardAcuity(next, task.locationId, -8, -10);
-  next = alterWardMomentum(next, task.locationId, -6, [], ["quietlyUnsafe"]);
-  if (task.encounterId) {
-    next = {
+  if (next.ended || next.activeEncounterId)
+    return syncLegacyPagerIds({
       ...next,
-      activeEncounterId: task.encounterId,
-      activeEncounterStepId: firstEncounterStepId(task.encounterId),
-    };
-    next = remember(next, { notableRisks: [taskRiskLabel(task)] });
-    return addLog(next, `You attend: ${task.message}`, "neutral");
-  }
-  next = applyConsequence(next, task.handledWell);
-  if (task.handledWell.time)
-    next = runShiftDirector(next, task.handledWell.time);
-  if (!next.ended && task.templateId.startsWith("night_"))
-    next = { ...next, closedLoop: true };
+      activeTasks: [...next.activeTasks, task],
+    });
   next = {
     ...next,
-    hospitalPressure: clamp(
-      next.hospitalPressure - pressureReliefForTask(task),
-    ),
+    locationId: task.locationId,
+    attendedTask: task,
+    activeEncounterId: id,
+    activeEncounterStepId: firstEncounterStepId(id),
+    referral: undefined,
   };
-  next = resolveBirdTaskStatus(next, task, "contained");
-  next = maybeAwardResource(next, task);
-  next = remember(next, { resolvedEncounters: [taskRiskLabel(task)] });
-  return addLog(syncLegacyPagerIds(next), `Handled: ${task.message}`, "good");
+  next = refreshOversightAt(next, task.locationId, task.regSense ? 10 : 7);
+  next = remember(next, { notableRisks: [taskRiskLabel(task)] });
+  const ward = locations.find((l) => l.id === task.locationId)!.name;
+  return addLog(
+    next,
+    state.locationId === task.locationId
+      ? "Already here · " + task.sender
+      : "Arrived at " + ward + " · " + task.sender,
+  );
 }
 
 export function deferPager(state: GameState, taskId: string): GameState {
@@ -2088,30 +2095,22 @@ export function activeEncounterView(encounter?: Encounter, stepId?: string) {
       choices: [
         {
           id: "assessment_best",
-          label:
-            "Do an ABCDE review, identify immediate risks, and ask for the right help early",
-          detail:
-            "You build a working problem representation before committing to treatment.",
-          feedback:
-            "The situation is clearer, and the ward team understand what you are worried about.",
+          label: "Assess the patient with the nurse and call for support",
+          feedback: "The nurse reads back the plan and stays for the review.",
           consequence: { time: 6, focus: -3, clinicalConfidence: 2, score: 20 },
           nextStepId: "management",
         },
         {
           id: "assessment_partial",
           label: "Review the notes and latest bloods before seeing the patient",
-          detail:
-            "Some useful context, but the patient is still deteriorating in real time.",
-          feedback: "You find clues, but lose bedside momentum.",
+          feedback: "You find the bloods. The nurse is still waiting for you.",
           consequence: { time: 8, focus: -4, patientSafety: -2 },
           nextStepId: "management",
         },
         {
           id: "assessment_unsafe",
           label: "Give telephone advice and ask the ward to call back if worse",
-          detail:
-            "This underestimates the risk and leaves the team without a plan.",
-          feedback: "The bleep returns sharper and less optional.",
+          feedback: "The nurse calls back. “I need you here now.”",
           consequence: {
             time: 5,
             patientSafety: -6,
@@ -2141,8 +2140,7 @@ export function orderedEncounterChoices(
           if (choice.id === "best" && memoryScore >= 65) {
             modified = {
               ...modified,
-              label:
-                "Give a structured risk handover backed by the things you flagged overnight",
+              label: "Start with the sickest patients and your flagged jobs",
               consequence: {
                 ...modified.consequence,
                 handoverQuality:
@@ -2155,8 +2153,7 @@ export function orderedEncounterChoices(
           if (choice.id === "unsafe" && memoryScore < 45) {
             modified = {
               ...modified,
-              label:
-                "Try to imply the night was quieter than the memory trail suggests",
+              label: "Report the overnight emergencies only",
               consequence: {
                 ...modified.consequence,
                 handoverQuality:
@@ -2198,9 +2195,8 @@ export function chooseEncounterOption(
   state: GameState,
   choiceId: string,
 ): GameState {
-  const encounter = encounters.find(
-    (item) => item.id === state.activeEncounterId,
-  );
+  const encounter = currentEncounter(state);
+  if (state.referral && !state.referral.outcome) return state;
   const choices = encounter
     ? orderedEncounterChoices(state, encounter)
     : undefined;
@@ -2235,13 +2231,20 @@ export function chooseEncounterOption(
     );
     return addLog(
       { ...syncLegacyPagerIds(next), activeEncounterStepId: choice.nextStepId },
-      `${encounter.title}: ${choice.feedback}`,
+      choice.feedback,
       choice.unsafe ? "bad" : "neutral",
     );
   }
+  const shortCall = encounter.id.startsWith("call:")
+    ? state.attendedTask
+    : undefined;
+  if (state.attendedTask) next = recordClosure(next, state.attendedTask);
+  const solved = choice.id === "best";
   next = {
     ...next,
     activeEncounterId: undefined,
+    attendedTask: undefined,
+    referral: undefined,
     activeEncounterStepId: undefined,
     handoverGrillingDone:
       encounter.id === "consultant_grilling" ? true : next.handoverGrillingDone,
@@ -2250,7 +2253,14 @@ export function chooseEncounterOption(
     ],
     resolvedPagerIds: [...next.resolvedPagerIds, `encounter:${encounter.id}`],
     hospitalPressure: clamp(
-      next.hospitalPressure + pressureDeltaForEncounterChoice(choice),
+      next.hospitalPressure +
+        (shortCall
+          ? solved
+            ? -pressureReliefForTask(shortCall)
+            : choice.unsafe
+              ? 5
+              : 1
+          : pressureDeltaForEncounterChoice(choice)),
     ),
   };
   next = refreshOversightAt(next, encounter.locationId, choice.unsafe ? 1 : 6);
@@ -2267,8 +2277,19 @@ export function chooseEncounterOption(
     choice.unsafe ? ["fragile"] : [],
     choice.unsafe ? [] : ["quietlyUnsafe"],
   );
-  next = resolveBirdEncounterStatus(next, encounter, choice);
-  if (!choice.unsafe && choice.id === "best")
+  if (shortCall) {
+    next = resolveBirdTaskStatus(
+      next,
+      shortCall,
+      solved ? "contained" : "loose",
+    );
+    if (solved) {
+      next = maybeAwardResource(next, shortCall);
+      if (shortCall.templateId.startsWith("night_"))
+        next = { ...next, closedLoop: true };
+    }
+  } else next = resolveBirdEncounterStatus(next, encounter, choice);
+  if (!shortCall && !choice.unsafe && choice.id === "best")
     next = maybeAwardEncounterResource(next, encounter);
   next = remember(
     next,
@@ -2281,7 +2302,7 @@ export function chooseEncounterOption(
   );
   next = addLog(
     syncLegacyPagerIds(next),
-    `${encounter.title}: ${choice.feedback}`,
+    choice.feedback,
     choice.unsafe ? "bad" : choice.id === "best" ? "good" : "neutral",
   );
   if (
@@ -2367,8 +2388,8 @@ export function brewCoffee(state: GameState): GameState {
   return addLog(
     syncLegacyPagerIds(next),
     state.activeTasks.length
-      ? "You make coffee while the bleep stack watches you make choices."
-      : "You make coffee. It tastes like survival with undertones of kettle.",
+      ? "Coffee made. The ward is still waiting."
+      : "You make a coffee.",
     "good",
   );
 }
@@ -2398,10 +2419,10 @@ export function findSnack(state: GameState): GameState {
   );
   const source =
     state.locationId === "pharmacy"
-      ? "The pharmacy hatch produces a medically unlicensed biscuit."
+      ? "Pharmacy give you a couple of biscuits."
       : state.locationId === "mess"
-        ? "You find a snack in the mess cupboard and choose not to inspect the expiry date."
-        : "The vending machine accepts your coins after a brief ethical debate.";
+        ? "There’s half a packet of digestives in the mess."
+        : "You get a packet of crisps from the machine.";
   return addLog(syncLegacyPagerIds(next), source, "good");
 }
 

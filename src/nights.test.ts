@@ -49,7 +49,10 @@ describe("A connected night", () => {
           );
           expect(callback.followUp).toBeUndefined();
           const night = good
-            ? respondToPager(callback, callback.activeTasks[0].id)
+            ? chooseEncounterOption(
+                respondToPager(callback, callback.activeTasks[0].id),
+                "best",
+              )
             : callback;
           expect(earnedBadges(night).includes("Full circle")).toBe(good);
           const midnight = spawnTask({ ...night, minute: 190 });

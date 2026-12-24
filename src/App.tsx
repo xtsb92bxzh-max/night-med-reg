@@ -1,8 +1,10 @@
+import { ReferralPanel } from "./ReferralPanel";
+import { referToSurgeons, playReferral } from "./referral";
 import { ShiftDesk } from "./ShiftDesk";
 import { changes, collect, earnedBadges } from "./feedback";
 import { sites, colleagues, type Site, type Difficulty } from "./nights";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { encounters, locations, SHIFT_LENGTH } from "./content";
+import { useCallback, useEffect, useState } from "react";
+import { locations, SHIFT_LENGTH } from "./content";
 import {
   attendCost,
   escalationPreview,
@@ -32,7 +34,7 @@ import {
   encounterMarked,
   encounterEscalated,
   rankPoints,
-  isDelegationAppropriate,
+  currentEncounter,
   isTeamMemberAvailable,
   liveTasks,
   markEncounterForHandover,
@@ -301,7 +303,7 @@ function CutawayRoomButton({
       <span>{room.label}</span>
       <small>{location.timeCost}m</small>
       <LocationStatusBadges state={state} location={location} />
-      {(current || movingHere) && <RegistrarMarker moving={movingHere} />}
+      {current && <RegistrarMarker moving={isAnimating} />}
     </button>
   );
 }
@@ -417,13 +419,7 @@ function MapPanel({
               key={t.id}
               onClick={() => setState(respondToPager(state, t.id))}
             >
-              <b>
-                Attend here ·{" "}
-                {attendCost(state, t) +
-                  (t.encounterId ? 0 : (t.handledWell.time ?? 0))}
-                m{t.encounterId ? " + case" : ""}
-              </b>{" "}
-              {t.message}
+              <b>Attend here · {attendCost(state, t)}m + review</b> {t.message}
             </button>
           ))}
       {(() => {
@@ -561,24 +557,13 @@ function DelegationControls({
           {delegateOrder.map((memberId) => {
             const member = state.team.find((item) => item.id === memberId)!;
             const available = isTeamMemberAvailable(state, memberId);
-            const appropriate = isDelegationAppropriate(task, memberId);
+
             const duration = adjustedDelegationDuration(state, task, memberId);
             return (
               <button
                 key={memberId}
-                className={
-                  task.intelLevel === 0
-                    ? ""
-                    : appropriate
-                      ? "delegate-good"
-                      : "delegate-risk"
-                }
                 disabled={!available}
-                title={
-                  task.intelLevel === 0
-                    ? "Clarify to check fit"
-                    : `${member.name}: ${appropriate ? "appropriate delegation clears pressure and builds trust" : "risky delegation may harm safety or bounce back"} · ${duration}m`
-                }
+                title={member.role}
                 onClick={() =>
                   setState(delegatePager(state, task.id, memberId))
                 }
@@ -586,7 +571,7 @@ function DelegationControls({
                 {colleagues[member.id].name} · {member.name}
                 <small>
                   {available
-                    ? `${duration}m ${task.intelLevel === 0 ? "fit unknown" : appropriate ? "fit" : "risk"}`
+                    ? `${duration}m · ${member.strengths[0]}`
                     : `busy ${member.busyUntil - state.minute}m`}
                 </small>
               </button>
@@ -605,11 +590,10 @@ function EscalationHint({
   state: GameState;
   task: ActiveTask;
 }) {
-  const { target, timing, effects } = escalationPreview(state, task);
+  const { target, effects } = escalationPreview(state, task);
   return (
     <>
-      Escalate {effects.time}m ·{" "}
-      {task.intelLevel === 0 ? timing : target + " (" + timing + ")"}
+      Escalate {effects.time}m{task.intelLevel === 0 ? "" : " · " + target}
     </>
   );
 }
@@ -686,9 +670,7 @@ function TaskPanel({
         </div>
       )}
       <div className="pager-list">
-        {tasks.length === 0 && (
-          <p className="muted">A rare silence. Deeply suspicious.</p>
-        )}
+        {tasks.length === 0 && <p className="muted">No outstanding bleeps.</p>}
         {visibleTasks.map((task) =>
           task.source === "treat" ? (
             <article
@@ -768,12 +750,7 @@ function TaskPanel({
                 <div className="action-cost">
                   {state.activeEncounterId
                     ? "Finish the current case to attend"
-                    : task.encounterId
-                      ? `Attend · ${attendCost(state, task)}m then encounter`
-                      : "Attend · " +
-                        (attendCost(state, task) +
-                          (task.handledWell.time ?? 0)) +
-                        "m"}{" "}
+                    : `Attend · ${attendCost(state, task)}m${task.locationId === state.locationId ? " here" : " travel"} + review`}{" "}
                   ·{" "}
                   {task.escalated ? (
                     "Help called"
@@ -859,9 +836,7 @@ function EncounterPanel({
   state: GameState;
   setState: (state: GameState) => void;
 }) {
-  const encounter = encounters.find(
-    (item) => item.id === state.activeEncounterId,
-  );
+  const encounter = currentEncounter(state);
   if (!encounter) {
     return (
       <section
@@ -875,9 +850,14 @@ function EncounterPanel({
       </section>
     );
   }
+  if (state.referral && !state.referral.outcome)
+    return <ReferralPanel state={state} setState={setState} />;
   const step = activeEncounterView(encounter, state.activeEncounterStepId);
   const display = step ?? encounter;
   const choices = orderedEncounterChoices(state, encounter);
+  const times = choices.map((choice) => choice.consequence.time ?? 0);
+  const min = Math.min(...times),
+    max = Math.max(...times);
   return (
     <section
       className="panel encounter-panel active"
@@ -886,6 +866,14 @@ function EncounterPanel({
       <div className="panel-heading">
         <h2 id="encounter-title">{encounter.title}</h2>
         <div className="encounter-actions">
+          {encounter.id !== "consultant_grilling" && !state.referral && (
+            <button
+              className="refer-button"
+              onClick={() => setState(referToSurgeons(state))}
+            >
+              Refer to surgeons
+            </button>
+          )}
           <button
             className="ghost"
             disabled={encounterEscalated(state, encounter)}
@@ -903,32 +891,51 @@ function EncounterPanel({
           </button>
         </div>
       </div>
+      {state.referral?.outcome && (
+        <p className="ref-status">
+          Transfer declined ·{" "}
+          {state.referral.outcome === "review"
+            ? "Surgeon coming to review"
+            : "No surgical review arranged"}
+        </p>
+      )}
+      {state.attendedTask && (
+        <p className="case-sender">{state.attendedTask.sender}</p>
+      )}
       {step?.title && <h3>{step.title}</h3>}
       <p className="vignette">{display.vignette}</p>
-      <div className="clinical-grid">
-        <div>
-          <strong>Observations</strong>
-          <p>{display.observations}</p>
+      {display.observations && (
+        <div className="clinical-grid">
+          <div>
+            <strong>Observations</strong>
+            <p>{display.observations}</p>
+          </div>
+          <div>
+            <strong>Examination</strong>
+            <p>{display.examination}</p>
+          </div>
+          <div>
+            <strong>Investigations</strong>
+            <p>{display.investigations.join(" · ")}</p>
+          </div>
         </div>
-        <div>
-          <strong>Examination</strong>
-          <p>{display.examination}</p>
-        </div>
-        <div>
-          <strong>Investigations</strong>
-          <p>{display.investigations.join(" · ")}</p>
-        </div>
-      </div>
+      )}
+      <p className="decision-time">
+        What do you do?{" "}
+        {max > 0 && state.minute < SHIFT_LENGTH && (
+          <span>Allow {min === max ? max : min + "–" + max} min</span>
+        )}
+      </p>
       <div className="choices">
-        {choices.map((choice) => (
+        {choices.map((choice, index) => (
           <button
             key={choice.id}
-            className={choice.unsafe ? "choice unsafe" : "choice"}
+            className="choice"
             onClick={() => setState(chooseEncounterOption(state, choice.id))}
           >
-            <strong>{choice.label}</strong>
-            <span>{choice.detail}</span>
-            <DeltaList consequence={choice.consequence} />
+            <strong>
+              {index + 1}. {choice.label}
+            </strong>
           </button>
         ))}
       </div>
@@ -1198,15 +1205,9 @@ function DatixWarningModal({
           {state.log.find((e) => e.minute === state.minute && e.tone === "bad")
             ?.text ?? state.log[0]?.text}
         </p>
+        <p className="datix-body">An incident report costs 60 rank points.</p>
         <p className="datix-body">
-          An incident report costs 60 rank points. This will be reviewed at the
-          next governance meeting, shared with your educational supervisor, and
-          discussed at length in a departmental audit that achieves nothing but
-          takes three hours of a Tuesday afternoon.
-        </p>
-        <p className="datix-body">
-          In the meantime, please complete the incident form — in full — using
-          the antiquated web portal that only works in Internet Explorer.
+          The form takes three minutes. Your other calls are still live.
         </p>
         <button className="datix-acknowledge" onClick={onDismiss}>
           Submit incident form <span className="datix-cost">(−3 mins)</span>
@@ -1637,10 +1638,7 @@ export default function App() {
     },
     [state],
   );
-  const currentEncounter = useMemo(
-    () => encounters.find((item) => item.id === state.activeEncounterId),
-    [state.activeEncounterId],
-  );
+  const hasEncounter = Boolean(currentEncounter(state));
   const isMobile = useIsMobile();
   const [order, setOrder] = useState<BleepOrder>("priority");
   const [mobileTab, setMobileTab] = useState<MobileTab>("tasks");
@@ -1689,9 +1687,14 @@ export default function App() {
       ) {
         return;
       }
-      const encounter = encounters.find(
-        (item) => item.id === state.activeEncounterId,
-      );
+      if (state.referral && !state.referral.outcome) {
+        if (["1", "2", "3"].includes(event.key)) {
+          event.preventDefault();
+          setState(playReferral(state, Number(event.key) - 1));
+        }
+        return;
+      }
+      const encounter = currentEncounter(state);
       if (encounter) {
         const index = Number(event.key) - 1;
         if (!Number.isNaN(index) && index >= 0) {
@@ -1730,7 +1733,14 @@ export default function App() {
       <main className="app mobile-app">
         <MobileHeader state={state} onRestart={restart} />
         {desk}
-        <div className="mobile-content">
+        <div
+          key={
+            mobileTab +
+            (state.activeEncounterStepId ?? "") +
+            (state.referral?.outcome ?? "")
+          }
+          className="mobile-content"
+        >
           {mobileTab === "map" && (
             <MapPanel state={state} setState={setState} />
           )}
@@ -1778,9 +1788,7 @@ export default function App() {
       >
         <section className="centre-column">
           {desk}
-          {currentEncounter && (
-            <EncounterPanel state={state} setState={setState} />
-          )}
+          {hasEncounter && <EncounterPanel state={state} setState={setState} />}
           <MapPanel state={state} setState={setState} />
         </section>
         <aside className="right-column">

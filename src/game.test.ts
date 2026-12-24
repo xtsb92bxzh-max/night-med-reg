@@ -262,7 +262,10 @@ describe("Night Med Reg core logic", () => {
       hospitalPressure: 70,
       nextTaskSpawnAt: 999,
     };
-    const next = respondToPager(state, "p_drug_chart_blue");
+    const next = chooseEncounterOption(
+      respondToPager(state, "p_drug_chart_blue"),
+      "best",
+    );
     expect(next.hospitalPressure).toBeLessThan(state.hospitalPressure);
   });
 
@@ -425,7 +428,7 @@ describe("Night Med Reg core logic", () => {
         item.id === "snack" ? { ...item, charges: 0 } : item,
       ),
     };
-    const next = respondToPager(state, task.id);
+    const next = chooseEncounterOption(respondToPager(state, task.id), "best");
     expect(
       next.resources.find((item) => item.id === "snack")!.charges,
     ).toBeGreaterThan(0);
@@ -455,7 +458,10 @@ describe("Night Med Reg core logic", () => {
       activePagerIds: [baseTask.id],
       birdStatus: "sighted" as const,
     };
-    expect(respondToPager(sighted, "bird-test").birdStatus).toBe("contained");
+    expect(
+      chooseEncounterOption(respondToPager(sighted, "bird-test"), "best")
+        .birdStatus,
+    ).toBe("contained");
     expect(ignorePager(sighted, "bird-test").birdStatus).toBe("loose");
   });
 
@@ -508,14 +514,17 @@ describe("Night Med Reg core logic", () => {
       penaltyApplied: false,
     };
     expect(
-      respondToPager(
-        {
-          ...base,
-          activeTasks: [pigeonTask],
-          activePagerIds: [pigeonTask.id],
-          birdStatus: "sighted",
-        },
-        pigeonTask.id,
+      chooseEncounterOption(
+        respondToPager(
+          {
+            ...base,
+            activeTasks: [pigeonTask],
+            activePagerIds: [pigeonTask.id],
+            birdStatus: "sighted",
+          },
+          pigeonTask.id,
+        ),
+        "best",
       ).birdStatus,
     ).toBe("contained");
     expect(

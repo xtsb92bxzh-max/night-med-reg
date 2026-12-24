@@ -75,6 +75,8 @@ export function changes(before: GameState, after: GameState) {
 }
 
 export function guidance(s: GameState) {
+  if (s.referral && !s.referral.outcome)
+    return "The ward is waiting. You can hang up at any time.";
   if (s.activeEncounterId === "consultant_grilling")
     return (
       "Handover memory " +
